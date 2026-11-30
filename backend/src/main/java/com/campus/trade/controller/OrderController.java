@@ -6,6 +6,7 @@ import com.campus.trade.security.AuthUser;
 import com.campus.trade.security.CurrentUser;
 import com.campus.trade.service.OrderService;
 import com.campus.trade.service.ReviewService;
+import com.campus.trade.vo.Views;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -44,18 +45,43 @@ public class OrderController {
         return ApiResponse.ok(orderService.detail(user, id));
     }
 
-    @Operation(summary = "提交或审批撤销成交（须双方同意）")
+    @Operation(summary = "提交撤销申请（OP-31-1；只登记申请，不改变成交状态）")
     @PostMapping("/orders/{id}/cancel")
     public ApiResponse<Object> cancel(@CurrentUser AuthUser user, @PathVariable Long id,
                                       @Valid @RequestBody TradeDtos.CancelRequest req) {
-        return ApiResponse.ok(orderService.cancel(user, id, req.reason()), "撤销申请已提交或审批通过");
+        // OP-31-1 与 OP-31-2 必须是两个可区分的操作（SRS §6.4.2）：本端点**永远只提交申请**，
+        // 返回体恒为「有效 + 待对方同意」。不再按「有无在途申请」推断调用方意图（K2/K3 根因）。
+        Views.OrderVo vo = orderService.cancel(user, id, req.reason());
+        return ApiResponse.ok(vo, "撤销申请已提交，等待对方同意");
     }
 
-    @Operation(summary = "免责判定（对方判定：已免责 / 计违约）")
-    @PostMapping("/orders/{id}/cancel-judgement")
-    public ApiResponse<Object> judge(@CurrentUser AuthUser user, @PathVariable Long id,
-                                     @Valid @RequestBody TradeDtos.JudgeRequest req) {
-        return ApiResponse.ok(orderService.judge(user, id, req.judgement()), "判定已提交");
+    @Operation(summary = "同意对方的撤销申请（OP-31-2，独立端点；无在途申请一律 3001）")
+    @PostMapping("/orders/{id}/cancel/approve")
+    public ApiResponse<Object> approveCancel(@CurrentUser AuthUser user, @PathVariable Long id) {
+        Views.OrderVo vo = orderService.approve(user, id);
+        return ApiResponse.ok(vo, "对方申请已获同意，成交已撤销，商品已恢复在售");
+    }
+
+    @Operation(summary = "拒绝对方的撤销申请（成交与商品状态不变）")
+    @PostMapping("/orders/{id}/cancel/reject")
+    public ApiResponse<Object> rejectCancel(@CurrentUser AuthUser user, @PathVariable Long id,
+                                            @Valid @RequestBody(required = false) TradeDtos.RejectCancelRequest req) {
+        Views.OrderVo vo = orderService.reject(user, id, req == null ? null : req.reason());
+        return ApiResponse.ok(vo, "已拒绝撤销申请，成交仍为有效");
+    }
+
+    @Operation(summary = "撤回本人提交的撤销申请")
+    @PostMapping("/orders/{id}/cancel/withdraw")
+    public ApiResponse<Object> withdrawCancel(@CurrentUser AuthUser user, @PathVariable Long id) {
+        Views.OrderVo vo = orderService.withdrawRequest(user, id);
+        return ApiResponse.ok(vo, "已撤回撤销申请，成交仍为有效");
+    }
+
+    @Operation(summary = "升级为管理员裁定（OP-31-5；升级后双方只读）")
+    @PostMapping("/orders/{id}/cancel/request-admin")
+    public ApiResponse<Object> requestAdminReview(@CurrentUser AuthUser user, @PathVariable Long id) {
+        Views.OrderVo vo = orderService.requestAdminReview(user, id);
+        return ApiResponse.ok(vo, "已转管理员审批，双方只读，结果会通过站内通知告知");
     }
 
     @Operation(summary = "提交评价（仅文字，成交后 7 天内）")

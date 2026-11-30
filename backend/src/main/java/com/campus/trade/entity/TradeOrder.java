@@ -27,6 +27,12 @@ public class TradeOrder {
     private Long cancelRequesterId;
     private String cancelRequestReason;
     private LocalDateTime cancelRequestedAt;
+    /**
+     * 任一方把申请升级为管理员裁定的时刻（UC-31 辅事件流 C）。
+     * 非空即「待管理员审批」，升级后同意/拒绝/撤回一律 3001，唯一出口是管理员裁定。
+     * 申请被清空（拒绝/撤回/驳回/通过）时一并置空。
+     */
+    private LocalDateTime cancelAdminReviewAt;
     private Long cancelApproverId;
     private LocalDateTime cancelApprovedAt;
     private String cancelJudgement;

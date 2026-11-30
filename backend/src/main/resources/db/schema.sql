@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS orders (
   cancel_requester_id BIGINT       NULL,
   cancel_request_reason VARCHAR(200) NULL,
   cancel_requested_at DATETIME     NULL,
+  cancel_admin_review_at DATETIME  NULL COMMENT '升级为管理员裁定的时刻；非空即待管理员审批，升级后双方只读',
   cancel_approver_id  BIGINT       NULL,
   cancel_approved_at  DATETIME     NULL,
   cancel_judgement    VARCHAR(10)  NULL,
@@ -158,15 +159,13 @@ CREATE TABLE IF NOT EXISTS orders (
   CONSTRAINT ck_order_amount CHECK (amount_cents > 0),
   CONSTRAINT ck_order_self CHECK (buyer_id <> seller_id),
   CONSTRAINT ck_order_status CHECK (status IN ('有效','已撤销')),
-  CONSTRAINT ck_order_judge CHECK (cancel_judgement IS NULL OR cancel_judgement IN ('待判定','已免责','计违约')),
+  CONSTRAINT ck_order_judge CHECK (cancel_judgement IS NULL OR cancel_judgement IN ('待判定')),
   CONSTRAINT ck_order_cancel CHECK (
     (status = '有效' AND cancel_initiator_id IS NULL AND cancel_reason IS NULL AND cancelled_at IS NULL
       AND cancel_judgement IS NULL AND judgement_at IS NULL)
     OR
     (status = '已撤销' AND cancel_initiator_id IS NOT NULL AND cancel_reason IS NOT NULL AND cancelled_at IS NOT NULL
-      AND cancel_judgement IS NOT NULL
-      AND ((cancel_judgement = '待判定' AND judgement_at IS NULL)
-        OR (cancel_judgement IN ('已免责','计违约') AND judgement_at IS NOT NULL)))
+      AND cancel_judgement IS NULL AND judgement_at IS NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单（成交记录）';
 

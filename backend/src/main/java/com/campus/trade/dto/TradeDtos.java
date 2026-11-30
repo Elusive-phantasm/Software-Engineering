@@ -18,6 +18,20 @@ public final class TradeDtos {
     public record CancelRequest(@NotBlank(message = "请选择撤销原因") String reason) {
     }
 
+    /** 拒绝撤销申请：说明可选，最多 200 字 */
+    public record RejectCancelRequest(@Size(max = 200, message = "拒绝说明不得超过 200 字") String reason) {
+    }
+
+    /** 管理员审批撤销申请：批准则撤销并恢复商品，驳回则状态不变 */
+    public record AdminCancelReviewRequest(
+            boolean approve,
+            // AC-31-10 / OP-31-6：审批意见必填。@NotBlank 只拦住「缺省/纯空白」，
+            // 长度上限仍由 @Size 把关；两者顺序无关，任何一条不满足都是 2001（422）。
+            @NotBlank(message = "审批意见必填")
+            @Size(max = 200, message = "审批意见不得超过 200 字") String note
+    ) {
+    }
+
     public record JudgeRequest(@NotBlank(message = "请选择判定结论") String judgement) {
     }
 

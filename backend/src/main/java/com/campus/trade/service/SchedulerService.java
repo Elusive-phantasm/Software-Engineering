@@ -1,8 +1,8 @@
 package com.campus.trade.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campus.trade.audit.AuditService;
 import com.campus.trade.config.AppProperties;
-import com.campus.trade.constant.CancelJudgement;
 import com.campus.trade.constant.CertStatus;
 import com.campus.trade.constant.CreditEvent;
 import com.campus.trade.constant.NotifyType;
@@ -41,8 +41,11 @@ import java.util.Map;
  *   AT-07 注册满 7 天未提交核验 → 每日提醒一次，**不得自动驳回或封禁**
  *   商品审核 / 举报处理超 24 小时 → 提醒管理员
  *   BR-14 ③ 成交满 7 天未评价 → 未评价方 −1
- *   UC-31 辅事件流 C 撤销满 7 天对方未判定 → 自动置「计违约」，撤销方 −2
+ *   UC-31（D-07 口径）：撤销经双方同意或管理员审批即成立并终结，不做责任判定、不写判定字段，
+ *   因此本类不含撤销相关的定时扣分；定时任务只负责提醒与未评价扣分。
  *   BR-25 交割截止时间到达 → 提醒买卖双方，不改变订单状态
+ *   BR-21 ⑥：撤销申请停留满 168 小时 → 每日提醒双方与管理员各一次、写审计 order.cancel.timeout，
+ *   只提醒不裁决、不扣分；升级后满 24 小时未裁定 → 每日提醒管理员，同样不裁决
  * 所有时间以服务端 now() 为准，判定区间左闭右开（恰好到点即视为超期）。
  */
 @Slf4j
@@ -51,6 +54,12 @@ import java.util.Map;
 public class SchedulerService {
 
     private static final int REMIND_DEDUPE_HOURS = 6;
+    /** 升级后管理员建议处理时限（BR-21 ⑥：只提醒，不裁决） */
+    private static final int CANCEL_ADMIN_TIMEOUT_HOURS = 24;
+    /** 168 小时停留提醒的标题（去重与断言都按它取） */
+    static final String CANCEL_TIMEOUT_TITLE = "撤销申请已停留超时";
+    /** 升级后 24 小时提醒的标题（仅管理员可见，不是新的审计动作名） */
+    static final String CANCEL_ADMIN_TIMEOUT_TITLE = "撤销审批已超时";
 
     private final StudentMapper studentMapper;
     private final ProductMapper productMapper;
@@ -62,6 +71,7 @@ public class SchedulerService {
     private final NotificationService notificationService;
     private final CreditService creditService;
     private final TimeProvider timeProvider;
+    private final AuditService auditService;
     private final AppProperties props;
 
     @Scheduled(fixedDelay = 30_000, initialDelay = 20_000)
@@ -85,8 +95,9 @@ public class SchedulerService {
         counts.put("productTimeouts", productReviewTimeout(now));
         counts.put("reportTimeouts", reportTimeout(now));
         counts.put("noReviewPenalties", noReviewPenalty(now));
-        counts.put("cancelAutoJudgements", cancelJudgeTimeout(now));
         counts.put("deliveryReminders", deliveryReminders(now));
+        counts.put("cancelTimeouts", cancelStayTimeout(now));
+        counts.put("cancelAdminTimeouts", cancelAdminTimeout(now));
         counts.values().removeIf(v -> v == 0);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("at", now.toString());
@@ -205,43 +216,6 @@ public class SchedulerService {
         return count;
     }
 
-    /* --------------------------------- UC-31 辅事件流 C 7 天未判定 → 计违约 */
-    private int cancelJudgeTimeout(LocalDateTime now) {
-        int count = 0;
-        List<TradeOrder> orders = orderMapper.selectList(Wrappers.<TradeOrder>lambdaQuery()
-                .eq(TradeOrder::getStatus, OrderStatus.CANCELLED)
-                .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING));
-        for (TradeOrder o : orders) {
-            LocalDateTime deadline = o.getCancelledAt()
-                    .plusHours(props.getDeadlines().getCancelJudgementHours());
-            if (now.isBefore(deadline)) {
-                continue;
-            }
-            // 与「对方人工判定」竞态：以「待判定」为条件，先落库者为准
-            int changed = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
-                    .eq(TradeOrder::getId, o.getId())
-                    .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING)
-                    .set(TradeOrder::getCancelJudgement, CancelJudgement.BREACH)
-                    .set(TradeOrder::getJudgementAt, now)
-                    .set(TradeOrder::getUpdatedAt, now));
-            if (changed == 0) {
-                continue;
-            }
-            creditService.apply(o.getCancelInitiatorId(), props.getCredit().getCancelPenalty(),
-                    CreditEvent.CANCEL_BREACH, "撤销成交后 7 天内对方未作判定，系统自动计违约",
-                    "cancel:" + o.getId(), o.getId());
-            Long peerId = o.getCancelInitiatorId().equals(o.getBuyerId()) ? o.getSellerId() : o.getBuyerId();
-            notificationService.notifyStudent(o.getCancelInitiatorId(), NotifyType.DEAL, "撤销被判计违约",
-                    "你发起的撤销在 7 天内未获对方免责判定，系统已自动计违约，信用分 "
-                            + props.getCredit().getCancelPenalty() + "。", "order", o.getId(), o.getProductId(), null);
-            notificationService.notifyStudent(peerId, NotifyType.DEAL, "撤销免责判定已超时",
-                    "你在 7 天内未对这笔撤销作出判定，系统已自动计对方违约。",
-                    "order", o.getId(), o.getProductId(), o.getCancelInitiatorId());
-            count++;
-        }
-        return count;
-    }
-
     private int deliveryReminders(LocalDateTime now) {
         int count = 0;
         List<TradeOrder> orders = orderMapper.selectList(Wrappers.<TradeOrder>lambdaQuery()
@@ -258,6 +232,87 @@ public class SchedulerService {
             notificationService.notifyStudent(o.getSellerId(), NotifyType.DEAL, "交割时间已到",
                     "订单 #" + o.getId() + " 已达到交割截止时间，请尽快与买家完成线下交割或协商处理。",
                     "order", o.getId(), o.getProductId(), o.getBuyerId());
+            count++;
+        }
+        return count;
+    }
+
+    /* ------------------------------------ BR-21 ⑥ 撤销申请停留满 168 小时 */
+    /**
+     * 申请停留满 168 小时：每日提醒双方与管理员各一次、写审计 {@code order.cancel.timeout}。
+     *
+     * <p>**只提醒不裁决**：不改成交状态、不改商品状态、不产生任何信用记录（AC-31-14、BR-21 ⑤⑥）。
+     * 去重口径用「同一订单在同一自然日内只提醒一次」，与 {@link #recentlyNotified} 的 6 小时窗口无关：
+     * 24 小时窗口会让每天只跑一次的手工演示漏掉提醒，也会让 6 小时内重跑重复写审计。
+     */
+    private int cancelStayTimeout(LocalDateTime now) {
+        int count = 0;
+        List<TradeOrder> orders = orderMapper.selectList(Wrappers.<TradeOrder>lambdaQuery()
+                .eq(TradeOrder::getStatus, OrderStatus.VALID)
+                .isNotNull(TradeOrder::getCancelRequesterId)
+                .isNotNull(TradeOrder::getCancelRequestedAt));
+        for (TradeOrder o : orders) {
+            LocalDateTime deadline = o.getCancelRequestedAt()
+                    .plusHours(props.getDeadlines().getCancelJudgementHours());
+            if (now.isBefore(deadline)) {
+                continue;
+            }
+            // 同一订单同一自然日只提醒一次（每日一次，不随每 30 秒 tick 重复）
+            boolean alreadyToday = notificationMapper.selectCount(Wrappers.<Notification>lambdaQuery()
+                    .eq(Notification::getMsgType, NotifyType.DEAL)
+                    .eq(Notification::getRelatedKind, "order")
+                    .eq(Notification::getRelatedId, o.getId())
+                    .eq(Notification::getTitle, CANCEL_TIMEOUT_TITLE)
+                    .ge(Notification::getCreatedAt, now.toLocalDate().atStartOfDay())) > 0;
+            if (alreadyToday) {
+                continue;
+            }
+            String content = "成交 #" + o.getId() + " 的撤销申请已停留满 "
+                    + props.getDeadlines().getCancelJudgementHours()
+                    + " 小时仍无人处理。平台不会自动通过、自动驳回或扣分；请尽快协商同意/拒绝，或申请管理员裁定。";
+            notificationService.notifyStudent(o.getBuyerId(), NotifyType.DEAL, CANCEL_TIMEOUT_TITLE,
+                    content, "order", o.getId(), o.getProductId(), o.getSellerId());
+            notificationService.notifyStudent(o.getSellerId(), NotifyType.DEAL, CANCEL_TIMEOUT_TITLE,
+                    content, "order", o.getId(), o.getProductId(), o.getBuyerId());
+            notificationService.notifyAllAdmins(NotifyType.DEAL, CANCEL_TIMEOUT_TITLE,
+                    content + "（管理员侧：可提醒双方或等待当事人升级裁定）", "order", o.getId());
+            auditService.log("system", null, "系统", "order.cancel.timeout", "order", o.getId(),
+                    "allowed", null, "requesterId=" + o.getCancelRequesterId()
+                            + ", requestedAt=" + o.getCancelRequestedAt()
+                            + ", statusUnchanged=" + o.getStatus());
+            count++;
+        }
+        return count;
+    }
+
+    /* --------------------------- BR-21 ⑥ 升级满 24 小时未裁定（只提醒管理员） */
+    /**
+     * 升级后 24 小时未裁定：只计入审批超时统计并每日提醒管理员，**不自动裁决**，
+     * **不新增审计动作名**（八项固定名之外不得自造，SRS §5.5 第 5 条 / BR-21 ⑥）。
+     */
+    private int cancelAdminTimeout(LocalDateTime now) {
+        int count = 0;
+        List<TradeOrder> orders = orderMapper.selectList(Wrappers.<TradeOrder>lambdaQuery()
+                .eq(TradeOrder::getStatus, OrderStatus.VALID)
+                .isNotNull(TradeOrder::getCancelRequesterId)
+                .isNotNull(TradeOrder::getCancelAdminReviewAt));
+        for (TradeOrder o : orders) {
+            LocalDateTime deadline = o.getCancelAdminReviewAt().plusHours(CANCEL_ADMIN_TIMEOUT_HOURS);
+            if (now.isBefore(deadline)) {
+                continue;
+            }
+            boolean alreadyToday = notificationMapper.selectCount(Wrappers.<Notification>lambdaQuery()
+                    .eq(Notification::getRecipientType, "admin")
+                    .eq(Notification::getTitle, CANCEL_ADMIN_TIMEOUT_TITLE)
+                    .eq(Notification::getRelatedId, o.getId())
+                    .ge(Notification::getCreatedAt, now.toLocalDate().atStartOfDay())) > 0;
+            if (alreadyToday) {
+                continue;
+            }
+            notificationService.notifyAllAdmins(NotifyType.DEAL, CANCEL_ADMIN_TIMEOUT_TITLE,
+                    "成交 #" + o.getId() + " 的撤销申请已转管理员审批超过 " + CANCEL_ADMIN_TIMEOUT_HOURS
+                            + " 小时未裁定，请尽快处理（系统不会自动通过或驳回）。",
+                    "order", o.getId());
             count++;
         }
         return count;

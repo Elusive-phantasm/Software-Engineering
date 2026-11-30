@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 public class AuthService {
 
     private final StudentMapper studentMapper;
+    private final PermissionService permissionService;
     private final AdminMapper adminMapper;
     private final PasswordEncoder passwordEncoder;
     private final EmailCodeService emailCodeService;
@@ -180,8 +181,10 @@ public class AuthService {
     }
 
     @Transactional
-    public void changeAdminPassword(AuthUser user, AuthDtos.ChangePasswordRequest req) {
-        Admin admin = adminMapper.selectById(user.subjectId());
+    public void changeAdminPassword(AuthUser user, AuthDtos.ChangePasswordRequest req, String currentToken) {
+        // 权限边界（UC-04 辅事件流 B）：匿名 401、学生 403、管理员账号不存在 401。
+        // 必须走 currentAdmin：学生表与管理员表的 id 可重叠，只按 subjectId 查 admins 会让学生改掉管理员口令。
+        Admin admin = permissionService.currentAdmin(user);
         if (!passwordEncoder.matches(req.oldPassword(), admin.getPasswordHash())) {
             throw BizException.validate("原密码不正确");
         }
@@ -191,7 +194,14 @@ public class AuthService {
         admin.setPasswordHash(passwordEncoder.encode(req.newPassword()));
         admin.setMustChangePassword(0);
         adminMapper.updateById(admin);
+        // NFR-10 ⑥：口令变更后其他设备上的既有会话立即失效（BUG-002-2b）。
+        // 保留本次请求的会话，避免刚改完密码就被踢下线而误判为失败。
+        int revoked = tokenService.revokeAllExcept("admin", admin.getId(), currentToken);
         auditService.log("admin", admin.getId(), "管理员", "admin.changePassword", "admin", admin.getId(), "allowed", null, null);
+        if (revoked > 0) {
+            auditService.log("admin", admin.getId(), "管理员", "admin.revokeSessions", "admin", admin.getId(),
+                    "allowed", null, "reason=passwordChanged, revoked=" + revoked);
+        }
     }
 
     /* -------------------------------------------------------- UC-34 找回密码 */

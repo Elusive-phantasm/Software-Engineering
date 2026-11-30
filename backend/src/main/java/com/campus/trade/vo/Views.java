@@ -178,13 +178,39 @@ public final class Views {
             String myRole,
             Long peerId,
             String peerNickname,
+            /** 待审批的撤销申请：申请人为本人（等对方同意）或对方（待我审批）；无申请时为 null */
+            Long cancelRequesterId,
+            String cancelRequestReason,
+            LocalDateTime cancelRequestedAt,
+            /**
+             * 申请生命周期（SRS §6.4.2）：NONE / PENDING_PEER / PENDING_ADMIN / APPROVED。
+             * 恒有值；PENDING_ADMIN 必须与 PENDING_PEER 可区分（AC-31-07、§6.4.1 第 6 条）。
+             */
+            String cancelRequestStatus,
+            /** 申请停留满 168 小时（BR-21 ⑥）；只提醒不裁决，状态不变 */
+            Boolean cancelTimeout,
+            /** 申请归属：ME（我申请）/ PEER（对方申请待我审批）/ NONE（无申请）/ ADMIN_PENDING（管理员视角） */
+            String cancelRequestRole,
             Long cancelInitiatorId,
             String cancelReason,
             LocalDateTime cancelledAt,
+            Long cancelApproverId,
             String cancelJudgement,
             LocalDateTime judgementAt,
-            Boolean canReview,
+            LocalDateTime cancelApprovedAt,
+            /** 可发起撤销申请（无待处理申请时） */
             Boolean canCancel,
+            /** 待我同意对方申请 */
+            Boolean canApproveRequest,
+            /** 待我拒绝对方申请（与同意同源，显式给出以满足 §6.4.2） */
+            Boolean canRejectRequest,
+            /** 可撤回本人申请 */
+            Boolean canWithdrawRequest,
+            /** 可把申请转交管理员审批（UC-31 辅事件流 C） */
+            Boolean canRequestAdminReview,
+            /** 管理员视角：该成交有待批的撤销申请 */
+            Boolean adminReviewPending,
+            Boolean canReview,
             Boolean canJudge,
             LocalDateTime reviewDeadline,
             LocalDateTime judgeDeadline,

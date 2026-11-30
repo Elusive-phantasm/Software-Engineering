@@ -4,9 +4,11 @@ import com.campus.trade.common.ApiResponse;
 import com.campus.trade.constant.ForbiddenCategories;
 import com.campus.trade.constant.OffShelfReason;
 import com.campus.trade.dto.SocialDtos;
+import com.campus.trade.dto.TradeDtos;
 import com.campus.trade.security.AuthUser;
 import com.campus.trade.security.CurrentUser;
 import com.campus.trade.service.AdminService;
+import com.campus.trade.service.OrderService;
 import com.campus.trade.service.ReportService;
 import com.campus.trade.service.ReviewService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +33,7 @@ public class AdminController {
     private final AdminService adminService;
     private final ReportService reportService;
     private final ReviewService reviewService;
+    private final OrderService orderService;
     private final com.campus.trade.service.MessageService messageService;
 
     @Operation(summary = "看板统计")
@@ -79,6 +82,20 @@ public class AdminController {
     public ApiResponse<Object> handleReport(@CurrentUser AuthUser user, @PathVariable Long id,
                                             @Valid @RequestBody SocialDtos.HandleReportRequest req) {
         return ApiResponse.ok(reportService.handle(user, id, req), "举报已处理");
+    }
+
+    @Operation(summary = "待审批的撤销成交申请（UC-31 辅事件流 C）")
+    @GetMapping("/cancellations")
+    public ApiResponse<Object> cancellations(@CurrentUser AuthUser user) {
+        return ApiResponse.ok(orderService.adminPendingCancels(user));
+    }
+
+    @Operation(summary = "审批撤销成交（通过则成交撤销、商品恢复；驳回则状态不变）")
+    @PostMapping("/cancellations/{id}/review")
+    public ApiResponse<Object> reviewCancellation(@CurrentUser AuthUser user, @PathVariable Long id,
+                                                 @Valid @RequestBody TradeDtos.AdminCancelReviewRequest req) {
+        var vo = orderService.adminReview(user, id, req.approve(), req.note());
+        return ApiResponse.ok(vo, req.approve() ? "已批准撤销，成交已撤销" : "已驳回撤销申请，成交仍为有效");
     }
 
     @Operation(summary = "删除他人评价")

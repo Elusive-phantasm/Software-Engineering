@@ -89,6 +89,28 @@ public class TokenService {
                 .eq(LoginSession::getRevoked, 0));
     }
 
+    /**
+     * 吊销该账号除当前会话外的全部会话（改密场景）。
+     *
+     * <p>为什么保留当前会话：改密请求本身携带的令牌若一并吊销，执行改密的窗口会立刻收到 401，
+     * 看起来像「改密失败」；保留它则满足 NFR-10 ⑥「其他设备上的既有会话立即失效」，同时不致误判。
+     * 调用方必须传入本次请求的真实令牌；为空时退化为全部吊销。
+     */
+    @Transactional
+    public int revokeAllExcept(String subjectType, Long subjectId, String keepToken) {
+        if (keepToken == null || keepToken.isBlank()) {
+            revokeAll(subjectType, subjectId);
+            return 0;
+        }
+        LoginSession patch = new LoginSession();
+        patch.setRevoked(1);
+        return sessionMapper.update(patch, Wrappers.<LoginSession>lambdaUpdate()
+                .eq(LoginSession::getSubjectType, subjectType)
+                .eq(LoginSession::getSubjectId, subjectId)
+                .eq(LoginSession::getRevoked, 0)
+                .ne(LoginSession::getTokenHash, sha256(keepToken)));
+    }
+
     /** 会话有效期使用真实时钟：若跟随演示时间偏移，一次「+7 天」会把所有人踢下线 */
 
     public static String sha256(String text) {

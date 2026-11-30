@@ -52,13 +52,43 @@ public class AuditService {
     /** 权限拒绝 / 状态拒绝统一记录（§5.5 第 2、5 条） */
     public void recordDenial(HttpServletRequest req, String reasonCode, String message) {
         AuthUser user = currentUser();
+        String method = req == null ? null : req.getMethod();
+        String uri = req == null ? null : req.getRequestURI();
+        String requestDetail = method == null && uri == null ? message
+                : method + " " + uri + ": " + message;
         log(user == null ? "guest" : user.subjectType(),
                 user == null ? null : user.subjectId(),
                 roleOf(user),
-                req.getMethod() + " " + req.getRequestURI(),
+                denialAction(uri),
                 null, null,
                 "STATE_REJECTED".equals(reasonCode) ? "failed" : "denied",
-                reasonCode, message);
+                reasonCode, requestDetail);
+    }
+
+    /** Map cancellation denial requests to the established fixed cancellation action names. */
+    private String denialAction(String uri) {
+        if (uri == null || !uri.contains("/orders/")) {
+            return "access.denied";
+        }
+        if (uri.endsWith("/cancel/approve")) {
+            return "order.cancel.approve";
+        }
+        if (uri.endsWith("/cancel/reject")) {
+            return "order.cancel.reject";
+        }
+        if (uri.endsWith("/cancel/withdraw")) {
+            return "order.cancel.withdraw";
+        }
+        if (uri.endsWith("/cancel/request-admin")) {
+            return "order.cancel.requestAdmin";
+        }
+        if (uri.endsWith("/cancel-judgement")) {
+            return "order.cancel";
+        }
+        if (uri.matches(".*/orders/[^/]+/cancel$")) {
+            return "order.cancel";
+        }
+        return "access.denied";
     }
 
     public AuthUser currentUser() {

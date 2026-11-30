@@ -57,9 +57,13 @@ async function main() {
   const nfr01 = report('NFR-01 商品列表（目标：每次 ≤ 2000ms）', listResult);
 
   console.log('\n== NFR-02 下单响应：小样本（10 笔合法下单，串行）==');
+  // reset 会清空 sessions，重置后的管理员令牌不能继续用于审核商品。
+  const admin = (await call('POST', '/api/auth/admin/login', {
+    adminNo: accounts.adminNo,
+    password: accounts.adminPassword
+  })).data.data.token;
   const lin = await login('lin@campus.edu');
   const zhao = await login('zhao@campus.edu');
-  const admin = admin0;
   const cats = await call('GET', '/api/categories');
   const categoryId = cats.data.data[2].id;
 
@@ -81,7 +85,11 @@ async function main() {
       continue;
     }
     const id = created.data.data.id;
-    await call('POST', `/api/admin/products/${id}/approve`, {}, admin);
+    const approved = await call('POST', `/api/admin/products/${id}/approve`, {}, admin);
+    if (approved.status !== 200) {
+      console.log('审核失败，跳过：', approved.data.message);
+      continue;
+    }
     const order = await call('POST', '/api/orders', { productId: id }, buyer);
     if (order.status === 200) {
       samples.push(order.ms);

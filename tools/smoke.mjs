@@ -106,18 +106,30 @@ async function main() {
   const queue = await ok('GET', '/api/admin/products?status=' + encodeURIComponent('待审核'), undefined, admin.token);
   check('审核队列含该商品', queue.some((p) => p.id === created.id));
 
-  const noCode = await fail('POST', `/api/admin/products/${created.id}/reject`, { reason: '疑似违规', categoryCode: '' }, admin.token);
-  check('驳回不填类目编号被拒', noCode.code === 2001, JSON.stringify(noCode));
+  // 空原因必须被拒（2001），此请求不改变商品状态
+  const noReason = await fail('POST', `/api/admin/products/${created.id}/reject`, { reason: '', categoryCode: '' }, admin.token);
+  check('驳回不填原因被拒', noReason.code === 2001, JSON.stringify(noReason));
 
-  await ok('POST', `/api/admin/products/${created.id}/reject`, { reason: '疑似管制刀具', categoryCode: 'A1' }, admin.token);
+  // 普通驳回（未命中 §4.3 清单）允许不填类目编号：SRS UC-06 仅辅流 A 对命中清单要求引用编号，辅流 F 允许清单外驳回待裁定
+  await ok('POST', `/api/admin/products/${created.id}/reject`, { reason: '疑似违规', categoryCode: '' }, admin.token);
   let detail = await ok('GET', `/api/products/${created.id}`, undefined, token);
-  check('驳回后已下架（审核不通过）', detail.status === '已下架' && detail.offShelfReason === '审核不通过');
-  check('驳回原因含类目编号', String(detail.reviewNote).includes('A1'));
+  check('普通驳回允许不填类目编号', detail.status === '已下架' && detail.offShelfReason === '审核不通过'
+    && String(detail.reviewNote).indexOf('A1') === -1, JSON.stringify(detail.reviewNote));
 
   await ok('POST', `/api/products/${created.id}/resubmit`, {}, token);
   detail = await ok('GET', `/api/products/${created.id}`, undefined, token);
   check('重新提交回到待审核', detail.status === '待审核');
   check('重新提交保留商品编号', detail.id === created.id);
+
+  // 命中清单类目时必须引用编号（辅流 A）
+  await ok('POST', `/api/admin/products/${created.id}/reject`, { reason: '疑似管制刀具', categoryCode: 'A1' }, admin.token);
+  detail = await ok('GET', `/api/products/${created.id}`, undefined, token);
+  check('驳回后已下架（审核不通过）', detail.status === '已下架' && detail.offShelfReason === '审核不通过');
+  check('命中清单驳回必须带类目编号', String(detail.reviewNote).includes('A1'));
+
+  await ok('POST', `/api/products/${created.id}/resubmit`, {}, token);
+  detail = await ok('GET', `/api/products/${created.id}`, undefined, token);
+  check('二次重提回到待审核', detail.status === '待审核');
 
   await ok('POST', `/api/admin/products/${created.id}/approve`, {}, admin.token);
   check('审核通过后在售且可见', (await ok('GET', '/api/products?pageSize=50')).items.some((p) => p.id === created.id));
@@ -184,25 +196,239 @@ async function main() {
   const dupReview = await fail('POST', `/api/orders/${order.id}/reviews`, { content: '再评一次' }, zhao);
   check('同一订单不可重复评价', dupReview.code === 3001);
 
-  console.log('\n-- 撤销与免责判定（UC-31 / BR-21 / ST-10）--');
+  console.log('\n-- 撤销：双方同意 / 拒绝 / 撤回 / 管理员审批（UC-31 / BR-21 / ST-10）--');
   const cancelTarget = await publishAndApprove(zhao, admin.token, '冒烟测试撤销商品', '66.00', 2);
   const cancelOrder = await ok('POST', '/api/orders', { productId: cancelTarget }, token);
   check('买家下线成交（lin 买 zhao 的商品）', cancelOrder.status === '有效' && cancelOrder.myRole === 'buyer');
-  const cancelled = await ok('POST', `/api/orders/${cancelOrder.id}/cancel`, { reason: '买家不想要了' }, token);
-  check('撤销即时生效（不需对方同意）', cancelled.status === '已撤销');
-  check('撤销后判定为待判定', cancelled.cancelJudgement === '待判定');
-  const backOnSale = await ok('GET', `/api/products/${cancelTarget}`, undefined, token);
-  check('商品回到在售（ST-10）', backOnSale.status === '在售');
-  const dupCancel = await fail('POST', `/api/orders/${cancelOrder.id}/cancel`, { reason: '买家不想要了' }, token);
-  check('不可重复撤销', dupCancel.code === 3001);
 
   const linCreditBefore = (await ok('GET', '/api/me/credit', undefined, token)).score;
-  const judged = await ok('POST', `/api/orders/${cancelOrder.id}/cancel-judgement`, { judgement: '计违约' }, zhao);
-  check('对方判定计违约', judged.cancelJudgement === '计违约');
-  const linCreditAfter = (await ok('GET', '/api/me/credit', undefined, token)).score;
-  check('计违约：撤销方 −2', linCreditAfter === linCreditBefore - 2, `${linCreditBefore} -> ${linCreditAfter}`);
-  const dupJudge = await fail('POST', `/api/orders/${cancelOrder.id}/cancel-judgement`, { judgement: '已免责' }, zhao);
-  check('不可重复判定（不重复扣分）', dupJudge.code === 3001);
+  const requested = await ok('POST', `/api/orders/${cancelOrder.id}/cancel`, { reason: '买家不想要了' }, token);
+  check('申请撤销后成交仍为「有效」', requested.status === '有效');
+  check('申请不改变商品状态（仍已售出）',
+    (await ok('GET', `/api/products/${cancelTarget}`, undefined, token)).status === '已售出');
+  check('申请人视角为 ME', requested.cancelRequestRole === 'ME');
+  check('申请后 cancelRequestStatus=PENDING_PEER', requested.cancelRequestStatus === 'PENDING_PEER',
+    String(requested.cancelRequestStatus));
+  const repeatRequest = await fail('POST', `/api/orders/${cancelOrder.id}/cancel`, { reason: '买家不想要了' }, token);
+  // 重复提交属状态冲突：3001（状态拒绝）或 3003（并发冲突）都表示「不能再次提交」
+  check('申请人不可重复提交', repeatRequest.code === 3001 || repeatRequest.code === 3003, JSON.stringify(repeatRequest));
+  const sellerView = await ok('GET', `/api/orders/${cancelOrder.id}`, undefined, zhao);
+  check('审批人视角为 PEER 且可见原因/时间', sellerView.cancelRequestRole === 'PEER'
+    && sellerView.cancelRequestReason === '买家不想要了' && !!sellerView.cancelRequestedAt);
+  // OP-31-2：被申请方点「同意」调独立端点；调申请端点必须 409，不得被解释成同意
+  const peerCallsApplyEndpoint = await req('POST', `/api/orders/${cancelOrder.id}/cancel`,
+    { reason: '买家不想要了' }, zhao);
+  check('被申请方调申请端点 → 409（不新建、不视为同意）', peerCallsApplyEndpoint.status === 409,
+    `${peerCallsApplyEndpoint.status}/${peerCallsApplyEndpoint.body.code} ${peerCallsApplyEndpoint.body.message}`);
+  const approved = await ok('POST', `/api/orders/${cancelOrder.id}/cancel/approve`, {}, zhao);
+  check('对方同意后成交转「已撤销」', approved.status === '已撤销');
+  // D-07：撤销成交即终结，不再做责任判定；正确终态是 cancel_judgement 与 judgement_at 两列均为空。
+  check('同意即撤销、无任何判责（cancelJudgement 与 judgementAt 均为空）',
+    approved.cancelJudgement == null && approved.judgementAt == null,
+    `cancelJudgement=${approved.cancelJudgement} judgementAt=${approved.judgementAt}`);
+  check('同意后申请人仍可看到申请原因与时间（留痕）', approved.cancelRequestStatus === 'APPROVED'
+    && approved.cancelReason === '买家不想要了', `${approved.cancelRequestStatus}/${approved.cancelReason}`);
+  check('商品回到在售（ST-10）', (await ok('GET', `/api/products/${cancelTarget}`, undefined, token)).status === '在售');
+  check('审批人留痕', approved.cancelApproverId === zhaoId);
+  check('撤销不扣任何一方信用分', (await ok('GET', '/api/me/credit', undefined, token)).score === linCreditBefore,
+    `${linCreditBefore} -> ${(await ok('GET', '/api/me/credit', undefined, token)).score}`);
+  // 新增正向锚点：证明「同意」确实落库了（cancelApprovedAt 非空），同时判责两列为空——防「实现什么都不做也绿」
+  check('同意已真正落库（cancelApprovedAt 非空、状态已撤销）且判责两列仍为空',
+    !!approved.cancelApprovedAt && approved.status === '已撤销'
+      && approved.cancelJudgement == null && approved.judgementAt == null,
+    `${approved.cancelApprovedAt}/${approved.status}/${approved.cancelJudgement}/${approved.judgementAt}`);
+  const dupCancel = await fail('POST', `/api/orders/${cancelOrder.id}/cancel`, { reason: '买家不想要了' }, token);
+  check('不可重复撤销', dupCancel.code === 3001);
+  const judgeRemoved = await fail('POST', `/api/orders/${cancelOrder.id}/cancel-judgement`, { judgement: '违规' }, zhao);
+  // 判据纠偏（不是修 bug）：B+ 口径下 POST /api/orders/{id}/cancel-judgement 已下线，
+  // 正确返回是 404 + 3002「接口不存在」；3001 是"端点存在、状态拒绝"的码。
+  // 依据：D:\实验报告\软件工程\校园二手交易-约束与测试记录\04-UC31验收裁定与测试判据修正-v1.md
+  check('B+ 口径：撤销后不再有免责/违约判定（端点已下线 → 404 + 3002）', judgeRemoved.code === 3002, JSON.stringify(judgeRemoved));
+
+  console.log('\n-- 撤销：拒绝 / 撤回 --');
+  const rejectTarget = await publishAndApprove(zhao, admin.token, '冒烟测试拒绝撤销商品', '26.00', 3);
+  const rejectOrder = await ok('POST', '/api/orders', { productId: rejectTarget }, token);
+  await ok('POST', `/api/orders/${rejectOrder.id}/cancel`, { reason: '约不上时间' }, token);
+  const selfReject = await req('POST', `/api/orders/${rejectOrder.id}/cancel/reject`, { reason: '反悔' }, token);
+  check('申请人不能拒绝自己的申请（403）', selfReject.status === 403, `${selfReject.status}`);
+  const peerRejected = await ok('POST', `/api/orders/${rejectOrder.id}/cancel/reject`, { reason: '已约好今晚取货' }, zhao);
+  check('拒绝后成交仍「有效」', peerRejected.status === '有效');
+  check('拒绝后无待处理申请', peerRejected.cancelRequestRole === 'NONE');
+  check('拒绝后商品仍「已售出」', peerRejected.productStatus === '已售出');
+  const withdrawOrder = await ok('POST', '/api/orders', { productId: rejectTarget }, token);
+  await ok('POST', `/api/orders/${withdrawOrder.id}/cancel`, { reason: '其他' }, token);
+  const withdrawn = await ok('POST', `/api/orders/${withdrawOrder.id}/cancel/withdraw`, {}, token);
+  check('撤回后成交仍「有效」且无申请', withdrawn.status === '有效' && withdrawn.cancelRequestRole === 'NONE');
+  // 撤回只清申请，不释放商品：再申请一次 → 升级管理员 → 管理员批准，才能让商品回「在售」腾出配额
+  await ok('POST', `/api/orders/${withdrawOrder.id}/cancel`, { reason: '其他' }, token);
+  await ok('POST', `/api/orders/${withdrawOrder.id}/cancel/request-admin`, {}, token);
+  await ok('POST', `/api/admin/cancellations/${withdrawOrder.id}/review`, { approve: true, note: '冒烟测试收尾' }, admin.token);
+  await ok('POST', `/api/products/${rejectTarget}/take-down`, {}, zhao);
+
+  console.log('\n-- 撤销：管理员审批 --');
+  const adminTarget = await publishAndApprove(zhao, admin.token, '冒烟测试管理员审批撤销', '36.00', 4);
+  const adminOrder = await ok('POST', '/api/orders', { productId: adminTarget }, token);
+  await ok('POST', `/api/orders/${adminOrder.id}/cancel`, { reason: '货物与描述不符' }, token);
+  // OP-31-7：未升级的申请不得进管理员待办
+  const pendingBeforeEscalate = await ok('GET', '/api/admin/cancellations', undefined, admin.token);
+  check('未升级的申请不进管理员待办（OP-31-7）',
+    !pendingBeforeEscalate.some((x) => x.id === adminOrder.id),
+    `待办 ${pendingBeforeEscalate.map((x) => x.id).join(',')}`);
+  const earlyReview = await req('POST', `/api/admin/cancellations/${adminOrder.id}/review`,
+    { approve: true, note: '抢先裁定' }, admin.token);
+  check('管理员不得裁定未升级的申请（3001）', earlyReview.status === 409 && earlyReview.body.code === 3001,
+    `${earlyReview.status}/${earlyReview.body.code}`);
+
+  console.log('\n-- 升级管理员审批：只读 + 意见必填（AC-31-07 / AC-31-10）--');
+  const escalated = await ok('POST', `/api/orders/${adminOrder.id}/cancel/request-admin`, {}, token);
+  check('升级后详情 cancelRequestStatus=PENDING_ADMIN', escalated.cancelRequestStatus === 'PENDING_ADMIN',
+    String(escalated.cancelRequestStatus));
+  check('升级后申请人 canWithdrawRequest=false（双方只读）', escalated.canWithdrawRequest === false);
+  const peerAfterEscalate = await ok('GET', `/api/orders/${adminOrder.id}`, undefined, zhao);
+  check('升级后对方 canApprove/canReject=false，不显示同意入口',
+    peerAfterEscalate.canApproveRequest === false && peerAfterEscalate.canRejectRequest === false,
+    `${peerAfterEscalate.canApproveRequest}/${peerAfterEscalate.canRejectRequest}`);
+  const peerApproveAfterEscalate = await req('POST', `/api/orders/${adminOrder.id}/cancel/approve`, {}, zhao);
+  check('升级后对方点同意 → 3001', peerApproveAfterEscalate.status === 409
+    && peerApproveAfterEscalate.body.code === 3001, `${peerApproveAfterEscalate.status}`);
+  const peerRejectAfterEscalate = await req('POST', `/api/orders/${adminOrder.id}/cancel/reject`,
+    { reason: '不同意' }, zhao);
+  check('升级后对方点拒绝 → 3001', peerRejectAfterEscalate.status === 409
+    && peerRejectAfterEscalate.body.code === 3001, `${peerRejectAfterEscalate.status}`);
+  const withdrawAfterEscalate = await req('POST', `/api/orders/${adminOrder.id}/cancel/withdraw`, {}, token);
+  check('升级后申请人撤回 → 3001', withdrawAfterEscalate.status === 409
+    && withdrawAfterEscalate.body.code === 3001, `${withdrawAfterEscalate.status}`);
+  const pendingList = await ok('GET', '/api/admin/cancellations', undefined, admin.token);
+  check('升级后管理端待办出现该申请', pendingList.some((x) => x.id === adminOrder.id));
+
+  const noteMissing = await req('POST', `/api/admin/cancellations/${adminOrder.id}/review`,
+    { approve: true }, admin.token);
+  check('审批意见缺省 → 2001（422）', noteMissing.status === 422 && noteMissing.body.code === 2001,
+    `${noteMissing.status}/${noteMissing.body.code}`);
+  const noteBlank = await req('POST', `/api/admin/cancellations/${adminOrder.id}/review`,
+    { approve: true, note: '   ' }, admin.token);
+  check('审批意见纯空白 → 2001（422）', noteBlank.status === 422 && noteBlank.body.code === 2001,
+    `${noteBlank.status}/${noteBlank.body.code}`);
+  const noteTooLong = await req('POST', `/api/admin/cancellations/${adminOrder.id}/review`,
+    { approve: true, note: 'x'.repeat(201) }, admin.token);
+  check('审批意见超 200 字 → 2001（422）', noteTooLong.status === 422 && noteTooLong.body.code === 2001,
+    `${noteTooLong.status}/${noteTooLong.body.code}`);
+  const stillPending = await ok('GET', `/api/orders/${adminOrder.id}`, undefined, admin.token);
+  check('空意见被拒后申请仍「待管理员审批」', stillPending.cancelRequestStatus === 'PENDING_ADMIN'
+    && stillPending.status === '有效', `${stillPending.cancelRequestStatus}/${stillPending.status}`);
+
+  const adminApproved = await ok('POST', `/api/admin/cancellations/${adminOrder.id}/review`,
+    { approve: true, note: '冒烟测试核实通过' }, admin.token);
+  check('管理员批准后成交已撤销', adminApproved.status === '已撤销');
+  check('管理员批准后商品回在售', (await ok('GET', `/api/products/${adminTarget}`, undefined, token)).status === '在售');
+  await ok('POST', `/api/products/${adminTarget}/take-down`, {}, zhao);
+
+  const rejectTarget2 = await publishAndApprove(zhao, admin.token, '冒烟测试管理员驳回撤销', '28.00', 5);
+  const rejectOrder2 = await ok('POST', '/api/orders', { productId: rejectTarget2 }, token);
+  await ok('POST', `/api/orders/${rejectOrder2.id}/cancel`, { reason: '其他' }, token);
+  const rejectNoNote = await req('POST', `/api/admin/cancellations/${rejectOrder2.id}/review`,
+    { approve: false }, admin.token);
+  check('驳回时审批意见缺省 → 2001（422）', rejectNoNote.status === 422 && rejectNoNote.body.code === 2001,
+    `${rejectNoNote.status}/${rejectNoNote.body.code}`);
+  await ok('POST', `/api/orders/${rejectOrder2.id}/cancel/request-admin`, {}, token);
+  const adminRejected = await ok('POST', `/api/admin/cancellations/${rejectOrder2.id}/review`,
+    { approve: false, note: '证据不足' }, admin.token);
+  check('管理员驳回后成交仍「有效」', adminRejected.status === '有效');
+  check('管理员驳回后申请清空', adminRejected.cancelRequestRole === 'NONE');
+  const studentCall = await req('GET', '/api/admin/cancellations', undefined, token);
+  check('学生访问管理端撤销待办被拒（403）', studentCall.status === 403, `${studentCall.status}`);
+
+  console.log('\n-- 并发：双方同时提交申请，终态唯一、后到者 409（BUG-026 / §5.5 并发表）--');
+  for (let round = 1; round <= 3; round++) {
+    const pid = await publishAndApprove(zhao, admin.token, `冒烟测试并发撤销-${round}`, '30.00', 3);
+    const o = await ok('POST', '/api/orders', { productId: pid }, token);
+    const [a, b] = await Promise.all([
+      req('POST', `/api/orders/${o.id}/cancel`, { reason: '约不上时间' }, token),
+      req('POST', `/api/orders/${o.id}/cancel`, { reason: '约不上时间' }, zhao)
+    ]);
+    const detail = await ok('GET', `/api/orders/${o.id}`, undefined, token);
+    // §5.5：双方**同时提交申请**时先到者为申请人，后到者 3003；不得把提交解释为同意，
+    // 因此终态必须是「有效 + 一条在途申请」，而不是「已撤销」。
+    const won = [a, b].filter((r) => r.body.code === 0);
+    const lost = [a, b].filter((r) => r.body.code !== 0);
+    check(`第 ${round} 轮并发提交：恰一成功一 409`, won.length === 1 && lost.length === 1
+      && lost[0].status === 409 && lost[0].body.code === 3003,
+      `${a.status}/${a.body.code} & ${b.status}/${b.body.code}`);
+    check(`第 ${round} 轮并发提交后仍是一条在途申请、未撤销`,
+      detail.status === '有效' && detail.cancelRequestStatus === 'PENDING_PEER'
+        && detail.cancelRequesterId != null,
+      `${detail.status}/${detail.cancelRequestStatus}/${detail.cancelRequesterId}`);
+    // 收尾：升级后由管理员裁定，商品回在售才能继续下一轮
+    await ok('POST', `/api/orders/${o.id}/cancel/request-admin`, {}, token);
+    await ok('POST', `/api/admin/cancellations/${o.id}/review`, { approve: true, note: '并发收尾' }, admin.token);
+    await ok('POST', `/api/products/${pid}/take-down`, {}, zhao).catch(() => {});
+  }
+
+  console.log('\n-- 并发：同一人连点两次申请 → 只有一条申请，另一次 409（BUG-024/026）--');
+  {
+    const pid = await publishAndApprove(zhao, admin.token, '冒烟测试并发重复申请', '29.00', 3);
+    const o = await ok('POST', '/api/orders', { productId: pid }, token);
+    const [x, y] = await Promise.all([
+      req('POST', `/api/orders/${o.id}/cancel`, { reason: '约不上时间' }, token),
+      req('POST', `/api/orders/${o.id}/cancel`, { reason: '约不上时间' }, token)
+    ]);
+    const winner = [x, y].filter((r) => r.body.code === 0);
+    const loser = [x, y].filter((r) => r.body.code !== 0);
+    const detail = await ok('GET', `/api/orders/${o.id}`, undefined, token);
+    check('连点两次只落一条申请', winner.length === 1 && detail.cancelRequestRole === 'ME'
+      && !!detail.cancelRequestedAt, `${winner.length} winner(s), role=${detail.cancelRequestRole}`);
+    check('重复的那次拿 409（不是 500）', loser.length === 1 && loser[0].status === 409,
+      `${x.status}/${x.body.code} & ${y.status}/${y.body.code}`);
+    await ok('POST', `/api/orders/${o.id}/cancel/withdraw`, {}, token);
+    await ok('POST', `/api/orders/${o.id}/cancel`, { reason: '约不上时间' }, token);
+    await ok('POST', `/api/orders/${o.id}/cancel/request-admin`, {}, token);
+    await ok('POST', `/api/admin/cancellations/${o.id}/review`, { approve: true, note: '收尾' }, admin.token);
+    await ok('POST', `/api/products/${pid}/take-down`, {}, zhao).catch(() => {});
+  }
+
+  console.log('\n-- 并发：同意↔拒绝、撤回↔同意 唯一终态（K2/K3）--');
+  for (const kind of ['approve-reject', 'withdraw-approve']) {
+    for (let round = 1; round <= 3; round++) {
+      const pid = await publishAndApprove(zhao, admin.token,
+        `冒烟测试并发表-${kind}-${round}`, '27.00', 3);
+      const o = await ok('POST', '/api/orders', { productId: pid }, token);
+      await ok('POST', `/api/orders/${o.id}/cancel`, { reason: '约不上时间' }, token);
+      const [first, second] = kind === 'approve-reject'
+        ? await Promise.all([
+          req('POST', `/api/orders/${o.id}/cancel/approve`, {}, zhao),
+          req('POST', `/api/orders/${o.id}/cancel/reject`, { reason: '不同意' }, zhao)
+        ])
+        : await Promise.all([
+          req('POST', `/api/orders/${o.id}/cancel/withdraw`, {}, token),
+          req('POST', `/api/orders/${o.id}/cancel/approve`, {}, zhao)
+        ]);
+      const winners = [first, second].filter((r) => r.body.code === 0);
+      const losers = [first, second].filter((r) => r.body.code !== 0);
+      check(`并发表 ${kind} 第 ${round} 轮：恰一 200 + 一 409/3001`,
+        winners.length === 1 && losers.length === 1 && losers[0].status === 409
+          && losers[0].body.code === 3001,
+        `${first.status}/${first.body.code} & ${second.status}/${second.body.code}`);
+      const after = await ok('GET', `/api/orders/${o.id}`, undefined, token);
+      // 合法终态只有两种：同意先落库 → 已撤销；拒绝/撤回先落库 → 有效且申请清空
+      // **绝不允许**「有效 + 申请人是被申请方」——那是把同意误当新建申请
+      check(`并发表 ${kind} 第 ${round} 轮：终态唯一且申请人不被回填`, (
+        after.status === '已撤销' && after.cancelJudgement == null && after.judgementAt == null && after.cancelRequesterId == null
+      ) || (
+        after.status === '有效' && after.cancelRequesterId == null && after.cancelRequestRole === 'NONE'
+      ), `${after.status}/${after.cancelRequestRole}/${after.cancelRequesterId}`);
+      // 收尾：BR-06 限制每人最多 5 笔「有效」成交，被拒绝/撤回的那轮必须再走一遍
+      // 「申请 → 升级 → 管理员批准」，否则有效成交会累积到上限、把后面的用例挡掉。
+      if (after.status === '有效') {
+        if (after.cancelRequesterId == null) {
+          await ok('POST', `/api/orders/${o.id}/cancel`, { reason: '其他' }, token);
+        }
+        await ok('POST', `/api/orders/${o.id}/cancel/request-admin`, {}, token);
+        await ok('POST', `/api/admin/cancellations/${o.id}/review`,
+          { approve: true, note: '并发收尾' }, admin.token);
+      }
+      await ok('POST', `/api/products/${pid}/take-down`, {}, zhao).catch(() => {});
+    }
+  }
 
   console.log('\n-- 已评价后不可撤销 --');
   const reviewTarget = await publishAndApprove(zhao, admin.token, '冒烟测试评价后撤销', '20.00', 4);
@@ -285,22 +511,82 @@ async function main() {
   const unchanged = await ok('GET', '/api/products/' + secondTarget, undefined, token);
   check('举报不成立时商品状态不变', unchanged.status === '在售');
 
-  console.log('\n-- 定时任务（AT-06/07、BR-14 ③、UC-31 C）--');
+  console.log('\n-- 定时任务（AT-06/07、BR-14 ③；B+ 取消撤销自动判定）--');
   const pendingProduct = await publishAndApprove(zhao, admin.token, '冒烟测试待评价订单', '31.00', 8);
   await ok('POST', '/api/orders', { productId: pendingProduct }, token);
-  const cancelLater = await publishAndApprove(zhao, admin.token, '冒烟测试超时判定', '23.00', 1);
+  const cancelLater = await publishAndApprove(zhao, admin.token, '冒烟测试撤销后不回扣', '23.00', 1);
   const cancelOrder2 = await ok('POST', '/api/orders', { productId: cancelLater }, token);
   await ok('POST', `/api/orders/${cancelOrder2.id}/cancel`, { reason: '约不上时间' }, token);
+  await ok('POST', `/api/orders/${cancelOrder2.id}/cancel/approve`, {}, zhao);
   await ok('POST', '/api/dev/time-shift', { hours: 192 }, admin.token);
   const sched = await ok('POST', '/api/dev/scheduler/run', {}, admin.token);
   check('7 天后未评价方被扣分（BR-14 ③）', sched.counts.noReviewPenalties >= 1, JSON.stringify(sched.counts));
-  check('7 天后未判定自动计违约（UC-31 C）', sched.counts.cancelAutoJudgements >= 1, JSON.stringify(sched.counts));
-  const autoJudged = await ok('GET', `/api/orders/${cancelOrder2.id}`, undefined, token);
-  check('超时订单判定为计违约', autoJudged.cancelJudgement === '计违约');
+  check('调度器不再产出撤销自动判定（B+ 无自动扣分）',
+    !('cancelAutoJudgements' in sched.counts) && !('cancelPenalties' in sched.counts),
+    JSON.stringify(sched.counts));
+  const settled = await ok('GET', `/api/orders/${cancelOrder2.id}`, undefined, token);
+  // D-07：撤销成交即终结，调度器不得把已撤销单改写成任何责任判定（旧实现会在此写入判定值与判定时间）
+  check('撤销记录 7 天后仍无判责（cancelJudgement 与 judgementAt 均为空、不被改写）',
+    settled.status === '已撤销' && settled.cancelJudgement == null && settled.judgementAt == null,
+    `${settled.status}/${settled.cancelJudgement}/${settled.judgementAt}`);
   const sched2 = await ok('POST', '/api/dev/scheduler/run', {}, admin.token);
-  check('重复执行不重复扣分', !sched2.counts.noReviewPenalties && !sched2.counts.cancelAutoJudgements,
-    JSON.stringify(sched2.counts));
+  check('重复执行不重复扣分', !sched2.counts.noReviewPenalties, JSON.stringify(sched2.counts));
   await ok('POST', '/api/dev/time-reset', {}, admin.token);
+  await ok('POST', `/api/products/${cancelLater}/take-down`, {}, zhao).catch(() => {});
+
+  console.log('\n-- 撤销申请停留满 168 小时：只提醒不裁决（BR-21 ⑥ / L3 / M4）--');
+  const stayTarget = await publishAndApprove(zhao, admin.token, '冒烟测试停留超时撤销', '24.00', 6);
+  const stayOrder = await ok('POST', '/api/orders', { productId: stayTarget }, token);
+  await ok('POST', `/api/orders/${stayOrder.id}/cancel`, { reason: '约不上时间' }, token);
+  await ok('POST', '/api/dev/time-shift', { hours: 200 }, admin.token);
+  await ok('POST', '/api/dev/scheduler/run', {}, admin.token);
+  const stayAfter = await ok('GET', `/api/orders/${stayOrder.id}`, undefined, token);
+  check('满 168 小时 cancelTimeout=true', stayAfter.cancelTimeout === true, String(stayAfter.cancelTimeout));
+  check('超时只提醒不改状态（仍「有效 + 待对方同意」）',
+    stayAfter.status === '有效' && stayAfter.cancelRequestStatus === 'PENDING_PEER',
+    `${stayAfter.status}/${stayAfter.cancelRequestStatus}`);
+  // 注意：+200h 同时会让这笔**未评价**成交触发 BR-14 ③ 的 −1，那是未评价扣分，与撤销无关。
+  // 因此这里不断言总分不变，而是断言「撤销链路没有产生任何判责/信用流水」——
+  // 这正是 BR-21 ⑤ 与 AC-31-14 要求的口径。
+  const stayCredit = await ok('GET', '/api/me/credit', undefined, token);
+  check('超时不产生撤销判责与撤销信用流水（不自动通过/驳回/扣分）',
+    stayAfter.cancelJudgement == null
+      && !stayCredit.records.some((r) => String(r.orderId) === String(stayOrder.id)
+        && /撤销|违约/.test(String(r.eventType) + String(r.reason))),
+    `judgement=${stayAfter.cancelJudgement} records=${
+      stayCredit.records.filter((r) => String(r.orderId) === String(stayOrder.id))
+        .map((r) => r.eventType).join('/') || '0'}`);
+  const stayNotes = await ok('GET', '/api/notifications?pageSize=100', undefined, token);
+  check('双方各收到一条含「超时」的停留提醒',
+    stayNotes.items.some((n) => n.relatedId === stayOrder.id && String(n.title).includes('超时')),
+    stayNotes.items.filter((n) => n.relatedId === stayOrder.id).map((n) => n.title).join('/'));
+  const stayAdminNotes = await ok('GET', '/api/notifications?pageSize=100', undefined, admin.token);
+  check('管理员也收到该笔停留提醒',
+    stayAdminNotes.items.some((n) => n.relatedId === stayOrder.id && String(n.title).includes('超时')));
+  const stayAudit = await ok('GET', '/api/admin/audit?limit=200&action=order.cancel.timeout', undefined, admin.token);
+  check('审计写入 order.cancel.timeout',
+    stayAudit.some((x) => String(x.targetId) === String(stayOrder.id)),
+    `rows=${stayAudit.length}`);
+  const staySched2 = await ok('POST', '/api/dev/scheduler/run', {}, admin.token);
+  check('同一自然日重复执行不重复提醒', !staySched2.counts.cancelTimeouts, JSON.stringify(staySched2.counts));
+  console.log('\n-- 升级后满 24 小时：只提醒管理员，不裁决、不新增动作名（BR-21 ⑥）--');
+  // 复用同一条已停留超时的申请：升级后再推 30 小时，验证「只提醒管理员、不裁决」
+  await ok('POST', `/api/orders/${stayOrder.id}/cancel/request-admin`, {}, token);
+  await ok('POST', '/api/dev/time-shift', { hours: 30 }, admin.token);
+  const escSched = await ok('POST', '/api/dev/scheduler/run', {}, admin.token);
+  check('调度器计入升级超时且不改状态', escSched.counts.cancelAdminTimeouts >= 1, JSON.stringify(escSched.counts));
+  const escAfter = await ok('GET', `/api/orders/${stayOrder.id}`, undefined, admin.token);
+  check('升级超时后仍「待管理员审批」、未自动裁决',
+    escAfter.status === '有效' && escAfter.cancelRequestStatus === 'PENDING_ADMIN',
+    `${escAfter.status}/${escAfter.cancelRequestStatus}`);
+  const escAudit = await ok('GET', '/api/admin/audit?limit=200', undefined, admin.token);
+  check('升级超时不新增审计动作名（八项固定名之外 0 条）',
+    !escAudit.some((x) => /order\.cancel\.(adminTimeout|escalationTimeout)/.test(String(x.action))),
+    escAudit.map((x) => x.action).filter((a) => String(a).startsWith('order.cancel')).join(','));
+  await ok('POST', `/api/admin/cancellations/${stayOrder.id}/review`,
+    { approve: true, note: '超时用例收尾' }, admin.token);
+  await ok('POST', '/api/dev/time-reset', {}, admin.token);
+  await ok('POST', `/api/products/${stayTarget}/take-down`, {}, zhao).catch(() => {});
 
   console.log('\n-- 封禁联动（ST-13 / BR-10 / BR-19）--');
   const banTarget = await publishAndApprove(zhao, admin.token, '冒烟测试封禁商品', '15.00', 2);
@@ -322,6 +608,30 @@ async function main() {
   check('管理员不能发布商品', adminCreate.code === 1003, JSON.stringify(adminCreate));
   const adminOrders = await fail('GET', '/api/me/orders', undefined, admin.token);
   check('管理员无「我的订单」视图', adminOrders.code === 1003);
+
+  console.log('\n-- 改密吊销其他设备会话（NFR-10 ⑥ / BUG-002-2b）--');
+  // 放在最后并复原口令：中途改密会让后面所有用例的登录全部失效
+  const s1 = (await ok('POST', '/api/auth/admin/login',
+    { adminNo: accounts().adminNo, password: accounts().adminPassword })).token;
+  const s2 = (await ok('POST', '/api/auth/admin/login',
+    { adminNo: accounts().adminNo, password: accounts().adminPassword })).token;
+  const tempPassword = 'AdmSmoke2026b';
+  const changed = await req('POST', '/api/auth/admin/change-password',
+    { oldPassword: accounts().adminPassword, newPassword: tempPassword }, s1);
+  check('管理员改密成功', changed.body.code === 0, JSON.stringify(changed.body));
+  const oldDevice = await req('GET', '/api/admin/dashboard', undefined, s2);
+  check('另一设备的旧令牌立即失效（401）', oldDevice.status === 401, `${oldDevice.status}`);
+  const currentDevice = await req('GET', '/api/admin/dashboard', undefined, s1);
+  check('执行改密的会话不被误踢', currentDevice.body.code === 0, `${currentDevice.status}`);
+  const oldTokenChange = await req('POST', '/api/auth/admin/change-password',
+    { oldPassword: accounts().adminPassword, newPassword: 'AdmSmoke2026c' }, s2);
+  check('旧令牌不能再改密（401）', oldTokenChange.status === 401, `${oldTokenChange.status}`);
+  const newLogin = await ok('POST', '/api/auth/admin/login',
+    { adminNo: accounts().adminNo, password: tempPassword });
+  check('新密码可登录且拿到新会话', !!newLogin.token);
+  const restored = await req('POST', '/api/auth/admin/change-password',
+    { oldPassword: tempPassword, newPassword: accounts().adminPassword }, newLogin.token);
+  check('口令已复原（用例可重复执行）', restored.body.code === 0, JSON.stringify(restored.body));
 
   console.log(`\n结果：通过 ${pass} 项，失败 ${failures.length} 项`);
   if (failures.length) {

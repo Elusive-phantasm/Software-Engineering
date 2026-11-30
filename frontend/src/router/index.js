@@ -36,6 +36,7 @@ const routes = [
       { path: 'certs', name: 'certs', component: () => import('../views/admin/CertAudit.vue') },
       { path: 'products', name: 'adminProducts', component: () => import('../views/admin/ProductAudit.vue') },
       { path: 'reports', name: 'adminReports', component: () => import('../views/admin/Reports.vue') },
+      { path: 'cancellations', name: 'adminCancellations', component: () => import('../views/admin/Cancellations.vue') },
       { path: 'disputes', name: 'adminDisputes', component: () => import('../views/admin/Disputes.vue') },
       { path: 'students', name: 'adminStudents', component: () => import('../views/admin/Students.vue') },
       { path: 'audit', name: 'adminAudit', component: () => import('../views/admin/AuditLogs.vue') }

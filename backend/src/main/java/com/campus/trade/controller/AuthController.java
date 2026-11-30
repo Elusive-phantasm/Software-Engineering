@@ -85,9 +85,10 @@ public class AuthController {
     @Operation(summary = "管理员修改密码")
     @PostMapping("/admin/change-password")
     public ApiResponse<Void> changeAdminPassword(@CurrentUser AuthUser user,
-                                                 @Valid @RequestBody AuthDtos.ChangePasswordRequest req) {
-        authService.changeAdminPassword(user, req);
-        return ApiResponse.ok(null, "密码已修改");
+                                                 @Valid @RequestBody AuthDtos.ChangePasswordRequest req,
+                                                 HttpServletRequest request) {
+        authService.changeAdminPassword(user, req, extractToken(request));
+        return ApiResponse.ok(null, "密码已修改，其他设备上的登录已失效，请用新密码重新登录");
     }
 
     @Operation(summary = "找回密码：发送验证码（防账号枚举，提示恒定）")

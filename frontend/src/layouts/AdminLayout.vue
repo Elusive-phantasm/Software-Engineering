@@ -7,6 +7,7 @@
         <el-menu-item index="/admin/certs"><el-icon><Postcard /></el-icon>学生证审核</el-menu-item>
         <el-menu-item index="/admin/products"><el-icon><Goods /></el-icon>商品审核</el-menu-item>
         <el-menu-item index="/admin/reports"><el-icon><Warning /></el-icon>举报处置</el-menu-item>
+        <el-menu-item index="/admin/cancellations"><el-icon><RefreshLeft /></el-icon>撤销审批</el-menu-item>
         <el-menu-item index="/admin/disputes"><el-icon><ChatDotRound /></el-icon>处置异议</el-menu-item>
         <el-menu-item index="/admin/students"><el-icon><User /></el-icon>学生与账号</el-menu-item>
         <el-menu-item index="/admin/audit"><el-icon><Document /></el-icon>审计日志</el-menu-item>
@@ -43,6 +44,7 @@ const title = computed(() => {
     '/admin/certs': '学生证审核',
     '/admin/products': '商品审核',
     '/admin/reports': '举报处置',
+    '/admin/cancellations': '撤销审批',
     '/admin/disputes': '处置异议会话',
     '/admin/students': '学生与账号',
     '/admin/audit': '审计日志'

@@ -14,8 +14,6 @@ const map = {
   有效: 'success',
   已撤销: 'info',
   待判定: 'warning',
-  已免责: 'success',
-  计违约: 'danger',
   待处理: 'warning',
   已处理: 'success',
   已驳回: 'info'
