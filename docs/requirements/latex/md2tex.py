@@ -566,7 +566,7 @@ def build_note_appendix() -> str:
             if ("撤销本身永远即时成立" in text) or ("为什么不用「双方同意」" in text):
                 stale = (r" \\ {\footnotesize\color{gray}"
                          r"【注】此条为 V1.2.1 单方撤销口径的残留表述，与现行 BR-21"
-                         r"「双方同意或管理员审批」冲突，已不适用，待清理。}")
+                         r"「须对方同意」冲突，已不适用，待清理。}")
             out.append(r"{\small\textbf{〔" + place + r"〕} " + body + stale + r"}\par")
             out.append(r"\vspace{0.35em}")
         out.append("")
