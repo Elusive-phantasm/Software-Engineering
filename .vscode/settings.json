@@ -1,0 +1,9 @@
+{
+  // 需求文档按 Markdown 原始结构编写，并要交给 docs/requirements/latex/md2tex.py 解析，
+  // 因此禁止编辑器在保存时整篇重排（Prettier 会做表格列对齐、行首 ** 转义，导致上千行 diff）。
+  "[markdown]": {
+    "editor.formatOnSave": false,
+    "editor.formatOnPaste": false,
+    "editor.formatOnType": false
+  }
+}

@@ -23,7 +23,9 @@ logs/
 
 # IDE 与操作系统
 .idea/
-.vscode/
+# 只共享 settings.json（统一的格式化开关）；其余 VS Code 本地状态不入库
+.vscode/*
+!.vscode/settings.json
 *.iml
 .DS_Store
 Thumbs.db
@@ -32,3 +34,12 @@ Thumbs.db
 *.zip
 *.tmp
 ~$*
+
+# LaTeX 中间产物（只保留 .tex 与 .pdf）
+*.aux
+*.out
+*.toc
+*.log
+*.synctex.gz
+*.fls
+*.fdb_latexmk
