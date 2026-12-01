@@ -1,0 +1,143 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="SRS figure builder">
+  <diagram id="uml01" name="UML 概念类图（SRS V2.2）">
+    <mxGraphModel dx="1900" dy="1500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t0" value="图 6-1　UML 概念类图（13 个实体）" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=26;fontColor=#0B3D6B;fontStyle=1;">
+          <mxGeometry x="40" y="16" width="1200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="t1" value="SRS V2.2 §6.2 数据字典 / §6.4 关联约束　｜　箭头表示关联引用方向，端点标注多重性" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=14;fontColor=#4B5563;fontStyle=0;">
+          <mxGeometry x="42" y="60" width="1300" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" value="实线 = 业务关联　｜　虚线 = 跨概念区的角色引用（同一实体，非新增类）" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#4B5563;fontStyle=0;">
+          <mxGeometry x="42" y="88" width="1300" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="c_stu" value="&lt;b&gt;学生&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #2563A6;'&gt;&lt;font style='font-size:11px'&gt;邮箱 PK · 学号&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;昵称 · 真实姓名&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;认证状态 · 账号状态&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;信用分 · 评价数&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;核验重提次数&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#F8FAFD;strokeColor=#2563A6;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="470" y="190" width="210" height="129" as="geometry" />
+        </mxCell>
+        <mxCell id="c_auth" value="&lt;b&gt;认证申请&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #C79A2E;'&gt;&lt;font style='font-size:11px'&gt;申请编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;申报学号&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;学生证图片（敏感）&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;审核状态 · 驳回原因&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#FFF7E6;strokeColor=#C79A2E;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="130" y="150" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_admin" value="&lt;b&gt;管理员&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #CC5250;'&gt;&lt;font style='font-size:11px'&gt;管理员编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;显示名称&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;登录密码（哈希）&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;连续失败次数&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#FDECEC;strokeColor=#CC5250;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="130" y="470" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_code" value="&lt;b&gt;邮箱验证码&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #7C3AED;'&gt;&lt;font style='font-size:11px'&gt;验证码编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;邮箱 · 用途&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;验证码哈希&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;过期时间 · 失败次数&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="130" y="760" width="190" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_goods" value="&lt;b&gt;商品&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #2F8F55;'&gt;&lt;font style='font-size:11px'&gt;商品编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;标题 · 描述 · 价格&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;成色 · 图片 1~9 张&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;商品状态 · 下架原因&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;发布人学号 FK · 分类 FK&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#E8F5EC;strokeColor=#2F8F55;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="1290" y="150" width="210" height="129" as="geometry" />
+        </mxCell>
+        <mxCell id="c_cat" value="&lt;b&gt;分类&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #0891B2;'&gt;&lt;font style='font-size:11px'&gt;分类编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;分类名称&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;单层不分层&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#ECFEFF;strokeColor=#0891B2;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="1620" y="150" width="170" height="91" as="geometry" />
+        </mxCell>
+        <mxCell id="c_fav" value="&lt;b&gt;收藏&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #65A30D;'&gt;&lt;font style='font-size:11px'&gt;收藏编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;学生学号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;商品编号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;收藏时间&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#F7FEE7;strokeColor=#65A30D;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="1620" y="470" width="170" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ord" value="&lt;b&gt;订单（成交记录）&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #3F73D8;'&gt;&lt;font style='font-size:11px'&gt;订单编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;商品编号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;买家学号 FK · 卖家学号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;成交金额 · 成交时间&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;成交状态：有效/已撤销&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;撤销发起人学号 · 撤销原因&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;撤销审批：待对方同意/已同意&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;申请时间 · 撤销时间&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#EAF2FB;strokeColor=#3F73D8;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="1290" y="470" width="210" height="186" as="geometry" />
+        </mxCell>
+        <mxCell id="c_rev" value="&lt;b&gt;评价&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #DB2777;'&gt;&lt;font style='font-size:11px'&gt;评价编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;订单编号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;评价人学号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;被评价人学号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;评价内容 · 评价时间&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#FDF2F8;strokeColor=#DB2777;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="900" y="400" width="200" height="129" as="geometry" />
+        </mxCell>
+        <mxCell id="c_rep" value="&lt;b&gt;举报记录&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #DC2626;'&gt;&lt;font style='font-size:11px'&gt;举报编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;举报学生学号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;被举报对象类型&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;被举报商品/学生 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;举报类型 · 处理状态&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;处置手段 · 处理管理员&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="470" y="470" width="210" height="148" as="geometry" />
+        </mxCell>
+        <mxCell id="c_cred" value="&lt;b&gt;信用记录&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #B45309;'&gt;&lt;font style='font-size:11px'&gt;信用记录编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;学生学号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;变动值 · 变动事件类型&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;关联订单编号 FK&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#FFFBEB;strokeColor=#B45309;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="470" y="760" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_noti" value="&lt;b&gt;消息通知&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #7C3AED;'&gt;&lt;font style='font-size:11px'&gt;通知编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;接收人标识 + 接收人类型&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;消息类型 · 标题 · 内容&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;已读状态&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="900" y="760" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c_msg" value="&lt;b&gt;私信&lt;/b&gt;&lt;hr size='1' style='margin:4px 0;border-top:1px solid #7C3AED;'&gt;&lt;font style='font-size:11px'&gt;私信编号 PK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;商品编号 FK&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;发送人标识 · 接收人标识&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;内容 · 已读状态&lt;/font&gt;" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingTop=4;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=2;fontSize=15;fontColor=#17202A;">
+          <mxGeometry x="1290" y="820" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="提交 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_auth" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.25;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="审核人 0..1 : 0..*" edge="1" parent="1" source="c_admin" target="c_auth" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="邮箱匹配 0..1 : 0..*" edge="1" parent="1" source="c_stu" target="c_code" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.1;exitY=1;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a6" value="发布 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_goods" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.2;entryX=0;entryY=0.3;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a7" value="所属 1 : 0..*" edge="1" parent="1" source="c_cat" target="c_goods" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.85;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a8" value="收藏 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_fav" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.7;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a9" value="被收藏 1 : 0..*" edge="1" parent="1" source="c_goods" target="c_fav" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.9;exitY=1;entryX=0;entryY=0.25;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a10" value="买家 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_ord" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.8;exitY=1;entryX=0.1;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a11" value="卖家 1 : 0..*&lt;br&gt;（同一学生实体）" edge="1" parent="1" source="c_stu" target="c_ord" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.95;exitY=0.9;entryX=0.05;entryY=0.85;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a12" value="被成交 1 : 0..*&lt;br&gt;有效 ≤ 1" edge="1" parent="1" source="c_goods" target="c_ord" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.85;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a13" value="评价 1 : 0..2" edge="1" parent="1" source="c_ord" target="c_rev" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.3;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a14" value="评价人/被评价人 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_rev" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.85;exitY=0.6;entryX=0.1;entryY=0;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a15" value="提交 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_rep" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.2;exitY=1;entryX=0.8;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a16" value="被举报商品 0..1 : 0..*" edge="1" parent="1" source="c_goods" target="c_rep" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.75;entryX=1;entryY=0.3;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a17" value="被举报学生 0..1 : 0..*" edge="1" parent="1" source="c_stu" target="c_rep" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;entryX=0.55;entryY=0;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a18" value="处理人 0..1 : 0..*" edge="1" parent="1" source="c_admin" target="c_rep" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.6;entryX=0;entryY=0.7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a19" value="信用 1 : 0..*" edge="1" parent="1" source="c_stu" target="c_cred" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.4;exitY=1;entryX=0.9;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a20" value="关联 0..1 : 0..*" edge="1" parent="1" source="c_ord" target="c_cred" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.9;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a21" value="接收 0..1 : 0..*" edge="1" parent="1" source="c_stu" target="c_noti" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.55;exitY=1;entryX=0.1;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a22" value="接收 0..1 : 0..*&lt;br&gt;（管理员）" edge="1" parent="1" source="c_admin" target="c_noti" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.9;exitY=1;entryX=0;entryY=0.3;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a23" value="发送/接收 0..1 : 0..*" edge="1" parent="1" source="c_stu" target="c_msg" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.1;entryY=1;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a24" value="发送/接收 0..1 : 0..*&lt;br&gt;（仅处置异议）" edge="1" parent="1" source="c_admin" target="c_msg" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;entryX=0;entryY=0.75;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a25" value="会话绑定 1 : 0..*" edge="1" parent="1" source="c_goods" target="c_msg" style="endArrow=open;endFill=0;html=1;rounded=1;strokeColor=#475569;strokeWidth=1.7;fontSize=10;fontColor=#334155;labelBackgroundColor=#FFFFFF;exitX=0.55;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t26" value="&lt;b&gt;关键约束&lt;/b&gt;" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=15;fontColor=#0B3D6B;fontStyle=1;">
+          <mxGeometry x="40" y="1130" width="400" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t27" value="· 同一商品&lt;b&gt;同时最多 1 条「有效」成交记录&lt;/b&gt;；撤销后回到在售可再次成交，形成多条历史记录&lt;br&gt;· 一笔订单&lt;b&gt;最多 2 条评价&lt;/b&gt;（买卖双方各一）&lt;br&gt;· &lt;b&gt;会话不是实体&lt;/b&gt;：私信按（商品, 双方）聚合，不建会话表&lt;br&gt;· 举报对象为&lt;b&gt;商品或学生二选一&lt;/b&gt;，两个被举报字段恰好一个非空&lt;br&gt;· 验证码按&lt;b&gt;邮箱&lt;/b&gt;匹配学生，注册前可无学生账号，故学生端为 0..1" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#374151;fontStyle=0;">
+          <mxGeometry x="42" y="1162" width="900" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="t28" value="&lt;b&gt;撤销两个标记（BR-21）&lt;/b&gt;" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=15;fontColor=#0B3D6B;fontStyle=1;">
+          <mxGeometry x="40" y="1330" width="500" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t29" value="· &lt;b&gt;成交状态&lt;/b&gt;：有效 / 已撤销　　· &lt;b&gt;撤销审批&lt;/b&gt;：待对方同意 / 已同意&lt;br&gt;· 申请期间：成交仍「有效」、商品仍「已售出」&lt;br&gt;· 对方&lt;b&gt;拒绝&lt;/b&gt;：申请字段整体清空，状态不变，申请人可再次申请&lt;br&gt;· &lt;b&gt;没有&lt;/b&gt;管理员审批、没有免责/违约判定、&lt;b&gt;不设超时自动生效&lt;/b&gt;" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#B45309;fontStyle=0;">
+          <mxGeometry x="42" y="1362" width="900" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="t30" value="注：虚线表示同一实体在不同角色下的第二次引用（如学生既是买家又是卖家、管理员也接收通知与私信），不作为新增实体计数。" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#6B7280;fontStyle=0;">
+          <mxGeometry x="1000" y="1400" width="860" height="60" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

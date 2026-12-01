@@ -1,0 +1,83 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="SRS figure builder">
+  <diagram id="sm01" name="SM-01 商品状态机（SRS V2.2）">
+    <mxGraphModel dx="1400" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c1" value="图 7-1　商品状态机（SM-01）" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=26;fontColor=#0B3D6B;fontStyle=1;">
+          <mxGeometry x="40" y="18" width="900" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="SRS V2.2 §7.2 / §7.4.1　｜　四种状态，ST-01～ST-13　｜　初始状态恒为「待审核」" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=14;fontColor=#4B5563;fontStyle=0;">
+          <mxGeometry x="42" y="62" width="1100" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="「已售出」&lt;b&gt;不是绝对终态&lt;/b&gt;：唯一出口是 ST-10 / ST-11（须双方同意）。撤销申请与拒绝&lt;b&gt;都不构成商品状态&lt;/b&gt;。" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=14;fontColor=#B45309;fontStyle=0;">
+          <mxGeometry x="42" y="92" width="1150" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="s_pending" vertex="1" parent="1" value="&lt;b&gt;待审核&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#6B7280&quot;&gt;发布后等待审核&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;fillColor=#FFF7E6;strokeColor=#C79A2E;strokeWidth=2.5;fontSize=17;fontColor=#17202A;">
+          <mxGeometry x="300" y="190" width="210" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="s_on" vertex="1" parent="1" value="&lt;b&gt;在售&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#6B7280&quot;&gt;审核通过，可下单&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;fillColor=#E8F5EC;strokeColor=#2F8F55;strokeWidth=2.5;fontSize=17;fontColor=#17202A;">
+          <mxGeometry x="860" y="190" width="210" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="s_off" vertex="1" parent="1" value="&lt;b&gt;已下架&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#6B7280&quot;&gt;须保存下架原因&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;fillColor=#FDECEC;strokeColor=#CC5250;strokeWidth=2.5;fontSize=17;fontColor=#17202A;">
+          <mxGeometry x="300" y="600" width="210" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="s_sold" vertex="1" parent="1" value="&lt;b&gt;已售出&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#6B7280&quot;&gt;存在有效成交记录&lt;/font&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;fillColor=#EAF2FB;strokeColor=#3F73D8;strokeWidth=2.5;fontSize=17;fontColor=#17202A;">
+          <mxGeometry x="860" y="600" width="210" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="init" vertex="1" parent="1" style="ellipse;html=1;fillColor=#17202A;strokeColor=#17202A;">
+          <mxGeometry x="170" y="236" width="28" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="ST-01 提交发布" edge="1" parent="1" source="init" target="s_pending" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="ST-02 审核通过" edge="1" parent="1" source="s_pending" target="s_on" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;entryX=0;entryY=0.35;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="ST-03 审核拒绝" edge="1" parent="1" source="s_pending" target="s_off" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=1;entryX=0.35;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="ST-04 卖家撤回" edge="1" parent="1" source="s_pending" target="s_off" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.05;exitY=1;entryX=0.05;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="ST-05 买家下单成交&lt;br&gt;（同事务创建订单）" edge="1" parent="1" source="s_on" target="s_sold" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.65;exitY=1;entryX=0.65;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="ST-06 卖家主动下架" edge="1" parent="1" source="s_on" target="s_off" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.7;entryX=1;entryY=0.3;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="ST-07 管理员违规下架" edge="1" parent="1" source="s_on" target="s_off" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.85;entryX=1;entryY=0.45;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="ST-13 账号封禁联动下架" edge="1" parent="1" source="s_on" target="s_off" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.97;entryX=1;entryY=0.62;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="ST-12 卖家编辑后重审" edge="1" parent="1" source="s_on" target="s_pending" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=0;entryX=0.65;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" value="ST-08 修改后重新提交" edge="1" parent="1" source="s_off" target="s_pending" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" value="ST-09 管理员撤销违规处置" edge="1" parent="1" source="s_off" target="s_on" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.8;entryX=0;entryY=0.8;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" value="ST-10 双方同意撤销 → 回到在售" edge="1" parent="1" source="s_sold" target="s_on" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=12;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=0;entryX=0.35;entryY=1;dashed=0;strokeColor=#2F8F55;strokeWidth=2.6;fontColor=#2F8F55;fontStyle=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" value="ST-11 双方同意撤销&lt;br&gt;［撤销时卖家已封禁］&lt;br&gt;→ 已下架（撤销后不可交易）" edge="1" parent="1" source="s_sold" target="s_off" style="endArrow=block;endFill=1;html=1;rounded=1;strokeColor=#2C3E50;strokeWidth=2;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;dashed=0;strokeColor=#CC5250;strokeWidth=2.6;fontColor=#CC5250;fontStyle=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" value="&lt;b&gt;ST-08 限制&lt;/b&gt;：下架原因须为「审核不通过」或「卖家撤回」；「管理员违规下架」「撤销后不可交易」&lt;b&gt;不得&lt;/b&gt;重提。" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#7F1D1D;fontStyle=0;">
+          <mxGeometry x="40" y="730" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" value="&lt;b&gt;状态保持（不是转换）&lt;/b&gt;&lt;br&gt;· 对方拒绝撤销申请 → 商品仍「已售出」、成交仍「有效」&lt;br&gt;· 任一方已评价后申请撤销 → 拒绝&lt;br&gt;· 对非「在售」商品下单 / 重复下单 → 拒绝&lt;br&gt;· 对已撤销成交再次申请 → 拒绝，不产生第二条撤销" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#4B5563;fontStyle=0;">
+          <mxGeometry x="40" y="800" width="640" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c19" value="&lt;b&gt;不存在的转换&lt;/b&gt;：已售出→待审核；已下架→已售出；待审核→已售出。&lt;br&gt;&lt;b&gt;本版无&lt;/b&gt;「已预订」状态，也无支付、交付、确认收货等站外环节状态。" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=12;fontColor=#4B5563;fontStyle=0;">
+          <mxGeometry x="720" y="800" width="640" height="60" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
