@@ -255,12 +255,14 @@ MOVED_NOTES = []
 
 
 # ---------------------------------------------------------------- figure slots
-# PNG sources are rendered from the .drawio originals in docs/tasks/分工成果/.
+# PNG sources are rendered from the Mermaid files in .tools/mermaid/.
 FIGURES = [
     ("3.1", "3-1", "用例图", "fig:usecase", "figure-3-1-use-cases.png",
-     "系统参与者（学生、管理员）与 UC-01～UC-34 的用例关系；含 include/extend 关系。"),
-    ("6.1", "6-1", "UML 概念类图", "fig:class", "figure-6-1-concept-classes.png",
-     "学生、商品、订单、评价、举报、信用记录、私信等实体的属性与关联多重性。"),
+     "系统参与者（学生、管理员）与 UC-01～UC-34 的用例关系。"),
+    ("6.1", "6-1(a)", "UML 概念类图：身份、认证与商品", "fig:class-a", "figure-6-1a-concept-classes.png",
+     "学生、认证申请、管理员、邮箱验证码、商品、分类、收藏 7 个实体。"),
+    ("6.1", "6-1(b)", "UML 概念类图：成交、治理与消息", "fig:class-b", "figure-6-1b-concept-classes.png",
+     "订单、评价、举报记录、信用记录、消息通知、私信 6 个实体。"),
     ("7.2", "7-1", "商品状态机（SM-01）", "fig:sm01", "figure-7-1-product-state.png",
      "待审核、在售、已售出、已下架四态及 ST-01～ST-13 转换。"),
     ("7.3", "7-2", "学生认证状态图（SM-02）", "fig:sm02", "figure-7-2-student-auth-state.png",
@@ -269,24 +271,25 @@ FIGURES = [
 
 
 def figure_placeholder(key, out):
-    for sec, fignum, name, label, image, note in FIGURES:
-        if sec == key:
-            src = ASSETS / image
-            out.append(r"\begin{figure}[htbp]")
+    figures = [f for f in FIGURES if f[0] == key]
+    for idx, (sec, fignum, name, label, image, note) in enumerate(figures):
+        src = ASSETS / image
+        if idx:
+            out.append(r"\clearpage")
+        out.append(r"\begin{figure}[htbp]")
+        out.append(r"\centering")
+        if src.is_file():
+            out.append(r"\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{assets/" + image + r"}")
+        else:
+            out.append(r"\fbox{\begin{minipage}[c][6.2cm][c]{0.86\linewidth}")
             out.append(r"\centering")
-            if src.is_file():
-                out.append(r"\includegraphics[width=\linewidth,height=0.80\textheight,keepaspectratio]{assets/" + image + r"}")
-            else:
-                out.append(r"\fbox{\begin{minipage}[c][6.2cm][c]{0.86\linewidth}")
-                out.append(r"\centering")
-                out.append(r"{\large\color{gray} 图位待补}\\[4pt]")
-                out.append(r"{\small\color{gray}" + esc(note + "（缺 " + image + "）") + r"}")
-                out.append(r"\end{minipage}}")
-            out.append(r"\caption*{图 " + fignum + r"\quad " + esc(name) + r"}")
-            out.append(r"\label{" + label + r"}")
-            out.append(r"\end{figure}")
-            return True
-    return False
+            out.append(r"{\large\color{gray} 图位待补}\\[4pt]")
+            out.append(r"{\small\color{gray}" + esc(note + "（缺 " + image + "）") + r"}")
+            out.append(r"\end{minipage}}")
+        out.append(r"\caption*{图 " + fignum + r"\quad " + esc(name) + r"}")
+        out.append(r"\label{" + label + r"}")
+        out.append(r"\end{figure}")
+    return bool(figures)
 
 
 # ---------------------------------------------------------------- main conversion

@@ -1,0 +1,64 @@
+graph TD
+    subgraph SYS["校园二手交易平台 · 24 个用例（SRS V2.2）"]
+        direction TB
+
+        subgraph L1["账号身份 / 浏览收藏（学生）"]
+            direction LR
+            subgraph SA["账号与身份"]
+                direction TB
+                UC01["UC-01 注册与登录"]
+                UC02["UC-02 提交学生证核验"]
+                UC34["UC-34 找回密码"]
+                UC33["UC-33 查看个人主页"]
+            end
+            subgraph SB["浏览与收藏"]
+                direction TB
+                UC07["UC-07 搜索商品"]
+                UC08["UC-08 按分类浏览"]
+                UC09["UC-09 收藏商品"]
+            end
+        end
+
+        subgraph L2["发布维护 / 交易评价（学生）"]
+            direction LR
+            subgraph SC["发布与维护"]
+                direction TB
+                UC05["UC-05 发布商品"]
+                UC32["UC-32 编辑商品"]
+                UC11["UC-11 下架或删除商品"]
+                UC17["UC-17 查看我的商品"]
+            end
+            subgraph SD["交易与评价"]
+                direction TB
+                UC10["UC-10 下单成交"]
+                UC31["UC-31 撤销成交"]
+                UC14["UC-14 评价交易"]
+                UC16["UC-16 查看我的订单"]
+            end
+        end
+
+        subgraph L3["信用举报 / 沟通通知（学生）"]
+            direction LR
+            subgraph SF["信用与举报"]
+                direction TB
+                UC15["UC-15 查看信用分"]
+                UC12["UC-12 举报违规商品或学生"]
+            end
+            subgraph SE["沟通与通知（含管理员）"]
+                direction TB
+                UC29["UC-29 联系卖家与沟通"]
+                UC30["UC-30 查看我的私信"]
+                UC18["UC-18 查看消息通知"]
+            end
+        end
+
+        subgraph L4["管理员治理（管理员）"]
+            direction LR
+            UC04["UC-04 管理员登录"]
+            UC03["UC-03 审核学生证"]
+            UC06["UC-06 审核商品"]
+            UC13["UC-13 处理举报与处置"]
+        end
+
+        L1 --> L2 --> L3 --> L4
+    end
