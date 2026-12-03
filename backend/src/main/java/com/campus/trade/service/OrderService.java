@@ -146,6 +146,11 @@ public class OrderService {
     }
 
     /* ------------------------------------------------------ UC-31 / ST-10、ST-11 */
+    /**
+     * UC-31 第 1～4 步：提交撤销申请。
+     * <p>
+     * 只登记申请，<b>不改变任何业务状态</b>：成交仍「有效」、商品仍「已售出」。
+     */
     @Transactional
     public Views.OrderVo cancel(AuthUser user, Long orderId, String reason) {
         Student actor = permissionService.requireCertifiedStudent(user);
@@ -154,65 +159,74 @@ public class OrderService {
             throw BizException.validate("撤销原因须取自固定选项");
         }
 
-        TradeOrder order = orderMapper.selectById(orderId);
-        if (order == null) {
-            throw BizException.notFound("成交记录不存在");
-        }
+        TradeOrder order = requireCancelableOrder(orderId);
         if (!actor.getId().equals(order.getBuyerId()) && !actor.getId().equals(order.getSellerId())) {
             throw BizException.permission("仅限本人参与的成交可撤销");
         }
-        if (OrderStatus.CANCELLED.equals(order.getStatus())) {
-            throw BizException.state("该成交已撤销");
-        }
-        long reviewCount = reviewMapper.selectCount(Wrappers.<Review>lambdaQuery()
-                .eq(Review::getOrderId, orderId).isNull(Review::getDeletedAt));
-        if (reviewCount > 0) {
-            throw BizException.state("评价已提交，成交不可撤销");
-        }
-        Product product = productMapper.selectById(order.getProductId());
-        if (product == null || !ProductStatus.SOLD.equals(product.getStatus())) {
-            throw BizException.state("该成交对应商品当前不处于「已售出」，无法撤销");
+        if (order.getCancelRequesterId() != null) {
+            if (actor.getId().equals(order.getCancelRequesterId())) {
+                throw BizException.state("撤销申请已提交，须等待对方同意");
+            }
+            throw BizException.state("已有在途撤销申请，请先处理对方的申请");
         }
 
+        Product product = productMapper.selectById(order.getProductId());
         LocalDateTime now = timeProvider.now();
-        if (order.getCancelRequesterId() == null) {
-            int requested = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
-                    .eq(TradeOrder::getId, orderId)
-                    .eq(TradeOrder::getStatus, OrderStatus.VALID)
-                    .isNull(TradeOrder::getCancelRequesterId)
-                    .set(TradeOrder::getCancelRequesterId, actor.getId())
-                    .set(TradeOrder::getCancelRequestReason, reasonV.length() > 200 ? reasonV.substring(0, 200) : reasonV)
-                    .set(TradeOrder::getCancelRequestedAt, now)
-                    .set(TradeOrder::getUpdatedAt, now));
-            if (requested == 0) throw BizException.state("撤销申请状态已变化，请刷新后重试");
-            Long peerId = actor.getId().equals(order.getBuyerId()) ? order.getSellerId() : order.getBuyerId();
-            notificationService.notifyStudent(peerId, NotifyType.DEAL, "收到撤销订单审批申请",
-                    "对方申请撤销《" + product.getTitle() + "》，请在订单详情中再次提交以审批同意。",
-                    "order", orderId, product.getId(), actor.getId());
-            auditService.allowed(user, roleOf(actor), "order.cancel.request", "order", orderId,
-                    "reason=" + reasonV);
-            return detail(user, orderId);
+        int requested = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
+                .eq(TradeOrder::getId, orderId)
+                .eq(TradeOrder::getStatus, OrderStatus.VALID)
+                .isNull(TradeOrder::getCancelRequesterId)
+                .set(TradeOrder::getCancelRequesterId, actor.getId())
+                .set(TradeOrder::getCancelRequestReason, reasonV.length() > 200 ? reasonV.substring(0, 200) : reasonV)
+                .set(TradeOrder::getCancelRequestedAt, now)
+                .set(TradeOrder::getCancelJudgement, CancelJudgement.PENDING)
+                .set(TradeOrder::getUpdatedAt, now));
+        if (requested == 0) {
+            throw BizException.state("撤销申请状态已变化，请刷新后重试");
         }
-        if (actor.getId().equals(order.getCancelRequesterId())) {
-            throw BizException.state("撤销申请已提交，须等待对方审批");
-        }
+
+        Long peerId = actor.getId().equals(order.getBuyerId()) ? order.getSellerId() : order.getBuyerId();
+        notificationService.notifyStudent(peerId, NotifyType.DEAL, "收到撤销成交申请",
+                "对方申请撤销《" + (product == null ? "商品" : product.getTitle())
+                        + "》。同意后成交即撤销、商品回到在售；拒绝则成交保持有效。",
+                "order", orderId, order.getProductId(), actor.getId());
+        auditService.allowed(user, roleOf(actor), "order.cancel.request", "order", orderId,
+                "reason=" + reasonV);
+        return detail(user, orderId);
+    }
+
+    /**
+     * UC-31 第 5a 步：对方同意撤销。
+     * <p>
+     * 成交置「已撤销」、撤销审批置「已同意」，商品回「在售」；若卖家已封禁则转「已下架（撤销后不可交易）」（ST-11）。
+     * 撤销<b>不写任何信用记录</b>。
+     */
+    @Transactional
+    public Views.OrderVo approveCancel(AuthUser user, Long orderId, String comment) {
+        Student actor = permissionService.requireCertifiedStudent(user);
+        TradeOrder order = requireCancelableOrder(orderId);
+        requirePendingRequestByPeer(order, actor);
+
+        Product product = productMapper.selectById(order.getProductId());
+        LocalDateTime now = timeProvider.now();
         int changed = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
                 .eq(TradeOrder::getId, orderId)
                 .eq(TradeOrder::getStatus, OrderStatus.VALID)
+                .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING)
                 .set(TradeOrder::getStatus, OrderStatus.CANCELLED)
                 .set(TradeOrder::getCancelInitiatorId, order.getCancelRequesterId())
                 .set(TradeOrder::getCancelReason, order.getCancelRequestReason())
                 .set(TradeOrder::getCancelledAt, now)
                 .set(TradeOrder::getCancelApproverId, actor.getId())
                 .set(TradeOrder::getCancelApprovedAt, now)
-                .set(TradeOrder::getCancelJudgement, CancelJudgement.EXEMPT)
+                .set(TradeOrder::getCancelJudgement, CancelJudgement.AGREED)
                 .set(TradeOrder::getCancelRequesterId, null)
                 .set(TradeOrder::getCancelRequestReason, null)
                 .set(TradeOrder::getCancelRequestedAt, null)
                 .set(TradeOrder::getJudgementAt, null)
                 .set(TradeOrder::getUpdatedAt, now));
         if (changed == 0) {
-            throw BizException.state("该成交已撤销");
+            throw BizException.state("该撤销申请已处理，请刷新后重试");
         }
 
         Student seller = studentMapper.selectById(order.getSellerId());
@@ -236,86 +250,102 @@ public class OrderService {
             backToOnSale = true;
         }
 
-        Long peerId = actor.getId().equals(order.getBuyerId()) ? order.getSellerId() : order.getBuyerId();
-        notificationService.notifyStudent(peerId, NotifyType.DEAL, "双方已同意撤销成交",
-                "《" + product.getTitle() + "》已通过双方审批，成交已撤销。",
-                "order", orderId, product.getId(), actor.getId());
-        notificationService.notifyStudent(actor.getId(), NotifyType.DEAL, "撤销已生效",
+        Long requesterId = order.getCancelRequesterId();
+        notificationService.notifyStudent(requesterId, NotifyType.DEAL, "撤销已生效",
                 backToOnSale
                         ? "《" + product.getTitle() + "》的成交已撤销，商品已回到「在售」。"
                         : "《" + product.getTitle() + "》的成交已撤销。因卖家账号已封禁，商品转为「已下架（撤销后不可交易）」（ST-11）。",
-                "order", orderId, product.getId(), peerId);
+                "order", orderId, product.getId(), actor.getId());
         if (backToOnSale) {
             notifyFavoriters(product.getId(), product.getTitle());
         }
-        auditService.allowed(user, roleOf(actor), "order.cancel", "order", orderId,
-                "reason=" + order.getCancelRequestReason() + ", approvedBy=" + actor.getId() + ", backToOnSale=" + backToOnSale);
+        auditService.allowed(user, roleOf(actor), "order.cancel.approve", "order", orderId,
+                "requester=" + requesterId + ", approvedBy=" + actor.getId() + ", backToOnSale=" + backToOnSale);
         return detail(user, orderId);
     }
 
-    /* -------------------------------------- UC-31 第 5 步 / BR-14 ④ 免责判定 */
+    /**
+     * UC-31 第 5b 步：对方拒绝撤销。
+     * <p>
+     * 申请字段<b>整体清空</b>，成交状态与商品状态均不变，申请人可再次申请。
+     * 不保留「已拒绝」取值——拒绝痕迹见审计记录。
+     */
     @Transactional
-    public Views.OrderVo judge(AuthUser user, Long orderId, String judgement) {
-        throw BizException.state("当前规则要求双方审批撤销，不再支持撤销后的免责/违约判定");
-        /*
+    public Views.OrderVo rejectCancel(AuthUser user, Long orderId, String comment) {
         Student actor = permissionService.requireCertifiedStudent(user);
-        if (!CancelJudgement.EXEMPT.equals(judgement) && !CancelJudgement.BREACH.equals(judgement)) {
-            throw BizException.validate("判定结论只能是「已免责」或「计违约」");
+        TradeOrder order = requireCancelableOrder(orderId);
+        requirePendingRequestByPeer(order, actor);
+
+        Long requesterId = order.getCancelRequesterId();
+        LocalDateTime now = timeProvider.now();
+        int changed = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
+                .eq(TradeOrder::getId, orderId)
+                .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING)
+                .set(TradeOrder::getCancelRequesterId, null)
+                .set(TradeOrder::getCancelRequestReason, null)
+                .set(TradeOrder::getCancelRequestedAt, null)
+                .set(TradeOrder::getCancelJudgement, null)
+                .set(TradeOrder::getUpdatedAt, now));
+        if (changed == 0) {
+            throw BizException.state("该撤销申请已处理，请刷新后重试");
         }
 
+        notificationService.notifyStudent(requesterId, NotifyType.DEAL, "撤销申请被拒绝",
+                "对方拒绝了本次撤销申请，成交保持有效。你可以在订单详情中再次申请。",
+                "order", orderId, order.getProductId(), actor.getId());
+        auditService.allowed(user, roleOf(actor), "order.cancel.reject", "order", orderId,
+                "comment=" + (comment == null ? "" : comment));
+        return detail(user, orderId);
+    }
+
+    /** 撤销前置校验：订单存在、未撤销、双方均未评价、商品仍「已售出」。 */
+    private TradeOrder requireCancelableOrder(Long orderId) {
         TradeOrder order = orderMapper.selectById(orderId);
         if (order == null) {
             throw BizException.notFound("成交记录不存在");
         }
+        if (OrderStatus.CANCELLED.equals(order.getStatus())) {
+            throw BizException.state("该成交已撤销");
+        }
+        long reviewCount = reviewMapper.selectCount(Wrappers.<Review>lambdaQuery()
+                .eq(Review::getOrderId, orderId).isNull(Review::getDeletedAt));
+        if (reviewCount > 0) {
+            throw BizException.state("评价已提交，成交不可撤销");
+        }
+        Product product = productMapper.selectById(order.getProductId());
+        if (product == null || !ProductStatus.SOLD.equals(product.getStatus())) {
+            throw BizException.state("该成交对应商品当前不处于「已售出」，无法撤销");
+        }
+        return order;
+    }
+
+    /** 同意/拒绝只能是「对方」对「在途申请」发起，申请人不得自行批处理。 */
+    private void requirePendingRequestByPeer(TradeOrder order, Student actor) {
+        if (order.getCancelRequesterId() == null
+                || !CancelJudgement.PENDING.equals(order.getCancelJudgement())) {
+            throw BizException.state("当前没有待处理的撤销申请");
+        }
         if (!actor.getId().equals(order.getBuyerId()) && !actor.getId().equals(order.getSellerId())) {
-            throw BizException.permission("仅成交双方可作免责判定");
+            throw BizException.permission("仅限成交双方处理撤销申请");
         }
-        if (!OrderStatus.CANCELLED.equals(order.getStatus())) {
-            throw BizException.state("该成交未撤销，无需判定");
+        if (actor.getId().equals(order.getCancelRequesterId())) {
+            throw BizException.state("撤销申请由你发起，须等待对方处理");
         }
-        if (actor.getId().equals(order.getCancelInitiatorId())) {
-            throw BizException.permission("撤销方不能判定自己是否违约");
-        }
-        if (!CancelJudgement.PENDING.equals(order.getCancelJudgement())) {
-            throw BizException.state("该撤销已完成判定");
-        }
+    }
 
-        LocalDateTime deadline = order.getCancelledAt()
-                .plusHours(props.getDeadlines().getCancelJudgementHours());
-        boolean overdue = !timeProvider.now().isBefore(deadline);
-        String finalJudgement = overdue ? CancelJudgement.BREACH : judgement;
-        LocalDateTime now = timeProvider.now();
-
-        // 与定时任务的超时判定竞态：以「待判定」为条件，先落库者为准
-        int changed = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
-                .eq(TradeOrder::getId, orderId)
-                .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING)
-                .set(TradeOrder::getCancelJudgement, finalJudgement)
-                .set(TradeOrder::getJudgementAt, now)
-                .set(TradeOrder::getUpdatedAt, now));
-        if (changed == 0) {
-            throw BizException.state("该撤销已完成判定");
-        }
-
-        if (CancelJudgement.BREACH.equals(finalJudgement)) {
-            creditService.apply(order.getCancelInitiatorId(), props.getCredit().getCancelPenalty(),
-                    CreditEvent.CANCEL_BREACH,
-                    overdue ? "撤销成交后 7 天内对方未作判定，系统自动计违约" : "撤销成交被判「计违约」",
-                    "cancel:" + orderId, orderId);
-        }
-        notificationService.notifyStudent(order.getCancelInitiatorId(), NotifyType.DEAL,
-                "撤销免责判定结果：" + finalJudgement,
-                CancelJudgement.BREACH.equals(finalJudgement)
-                        ? "对方判定本次撤销为违约（或已超时自动判定），你的信用分 " + props.getCredit().getCancelPenalty() + "。"
-                        : "对方已同意免责，本次撤销不计违约，不扣分。",
-                "order", orderId, order.getProductId(), null);
-        notificationService.notifyStudent(actor.getId(), NotifyType.DEAL, "免责判定已提交",
-                "你已对这笔撤销作出判定：" + finalJudgement + "。判定结果不影响已完成撤销的商品状态。",
-                "order", orderId, order.getProductId(), null);
-        auditService.allowed(user, roleOf(actor), "order.judgeCancel", "order", orderId,
-                "judgement=" + finalJudgement + ", overdue=" + overdue);
-        return detail(user, orderId);
-        */
+    /* -------------------------------------- UC-31 / BR-21 撤销审批 */
+    /**
+     * 旧版「撤销免责判定」入口，<b>V2.2 起停用</b>。
+     * <p>
+     * 本版撤销须双方同意，成交一旦经同意撤销即不可回滚，
+     * 不存在「这份撤销算不算违约」的判定环节，也不做 −2 扣分。
+     * 保留本方法仅为兼容旧调用方，返回明确错误。
+     *
+     * @deprecated 改用 {@link #approveCancel} / {@link #rejectCancel}
+     */
+    @Deprecated
+    public Views.OrderVo judge(AuthUser user, Long orderId, String judgement) {
+        throw BizException.state("当前规则要求双方同意撤销，不再支持撤销后的免责/违约判定");
     }
 
     /* ------------------------------------------------------------- 内部方法 */
@@ -348,14 +378,23 @@ public class OrderService {
                 && !myReviewed
                 && reviewDeadline != null && timeProvider.now().isBefore(reviewDeadline);
 
-        LocalDateTime judgeDeadline = o.getCancelledAt() == null ? null
-                : o.getCancelledAt().plusHours(props.getDeadlines().getCancelJudgementHours());
+        // V2.2：撤销无超时机制，不存在「判定截止时间」
+        LocalDateTime judgeDeadline = null;
+        boolean hasPendingRequest = o.getCancelRequesterId() != null
+                && CancelJudgement.PENDING.equals(o.getCancelJudgement());
+        boolean meIsRequester = user != null && o.getCancelRequesterId() != null
+                && o.getCancelRequesterId().equals(user.subjectId());
+        // 可发起申请：本人为当事人、成交有效、没有在途申请、双方未评价、商品仍已售出
         boolean canCancel = (isBuyer || isSeller)
                 && OrderStatus.VALID.equals(o.getStatus())
-                && (o.getCancelRequesterId() == null || !o.getCancelRequesterId().equals(user == null ? null : user.subjectId()))
+                && !hasPendingRequest
                 && reviews.isEmpty()
                 && product != null && ProductStatus.SOLD.equals(product.getStatus());
-        boolean canJudge = false;
+        // 可审批：存在对方发起的在途申请，且本人是当事人但非申请人
+        boolean canJudge = (isBuyer || isSeller)
+                && hasPendingRequest
+                && !meIsRequester
+                && OrderStatus.VALID.equals(o.getStatus());
 
         Student peer = peerId == null ? null : studentMapper.selectById(peerId);
         String remaining = null;

@@ -41,7 +41,7 @@ import java.util.Map;
  *   AT-07 注册满 7 天未提交核验 → 每日提醒一次，**不得自动驳回或封禁**
  *   商品审核 / 举报处理超 24 小时 → 提醒管理员
  *   BR-14 ③ 成交满 7 天未评价 → 未评价方 −1
- *   UC-31 辅事件流 C 撤销满 7 天对方未判定 → 自动置「计违约」，撤销方 −2
+ *   （UC-31 撤销无定时任务：V2.2 起撤销须双方同意，不设超时自动生效或自动拒绝）
  *   BR-25 交割截止时间到达 → 提醒买卖双方，不改变订单状态
  * 所有时间以服务端 now() 为准，判定区间左闭右开（恰好到点即视为超期）。
  */
@@ -85,7 +85,6 @@ public class SchedulerService {
         counts.put("productTimeouts", productReviewTimeout(now));
         counts.put("reportTimeouts", reportTimeout(now));
         counts.put("noReviewPenalties", noReviewPenalty(now));
-        counts.put("cancelAutoJudgements", cancelJudgeTimeout(now));
         counts.put("deliveryReminders", deliveryReminders(now));
         counts.values().removeIf(v -> v == 0);
         Map<String, Object> result = new LinkedHashMap<>();
@@ -201,43 +200,6 @@ public class SchedulerService {
                     count++;
                 }
             }
-        }
-        return count;
-    }
-
-    /* --------------------------------- UC-31 辅事件流 C 7 天未判定 → 计违约 */
-    private int cancelJudgeTimeout(LocalDateTime now) {
-        int count = 0;
-        List<TradeOrder> orders = orderMapper.selectList(Wrappers.<TradeOrder>lambdaQuery()
-                .eq(TradeOrder::getStatus, OrderStatus.CANCELLED)
-                .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING));
-        for (TradeOrder o : orders) {
-            LocalDateTime deadline = o.getCancelledAt()
-                    .plusHours(props.getDeadlines().getCancelJudgementHours());
-            if (now.isBefore(deadline)) {
-                continue;
-            }
-            // 与「对方人工判定」竞态：以「待判定」为条件，先落库者为准
-            int changed = orderMapper.update(null, Wrappers.<TradeOrder>lambdaUpdate()
-                    .eq(TradeOrder::getId, o.getId())
-                    .eq(TradeOrder::getCancelJudgement, CancelJudgement.PENDING)
-                    .set(TradeOrder::getCancelJudgement, CancelJudgement.BREACH)
-                    .set(TradeOrder::getJudgementAt, now)
-                    .set(TradeOrder::getUpdatedAt, now));
-            if (changed == 0) {
-                continue;
-            }
-            creditService.apply(o.getCancelInitiatorId(), props.getCredit().getCancelPenalty(),
-                    CreditEvent.CANCEL_BREACH, "撤销成交后 7 天内对方未作判定，系统自动计违约",
-                    "cancel:" + o.getId(), o.getId());
-            Long peerId = o.getCancelInitiatorId().equals(o.getBuyerId()) ? o.getSellerId() : o.getBuyerId();
-            notificationService.notifyStudent(o.getCancelInitiatorId(), NotifyType.DEAL, "撤销被判计违约",
-                    "你发起的撤销在 7 天内未获对方免责判定，系统已自动计违约，信用分 "
-                            + props.getCredit().getCancelPenalty() + "。", "order", o.getId(), o.getProductId(), null);
-            notificationService.notifyStudent(peerId, NotifyType.DEAL, "撤销免责判定已超时",
-                    "你在 7 天内未对这笔撤销作出判定，系统已自动计对方违约。",
-                    "order", o.getId(), o.getProductId(), o.getCancelInitiatorId());
-            count++;
         }
         return count;
     }

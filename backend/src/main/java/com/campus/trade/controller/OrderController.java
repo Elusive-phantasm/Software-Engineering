@@ -44,18 +44,25 @@ public class OrderController {
         return ApiResponse.ok(orderService.detail(user, id));
     }
 
-    @Operation(summary = "提交或审批撤销成交（须双方同意）")
+    @Operation(summary = "提交撤销申请（须对方同意后生效）")
     @PostMapping("/orders/{id}/cancel")
     public ApiResponse<Object> cancel(@CurrentUser AuthUser user, @PathVariable Long id,
                                       @Valid @RequestBody TradeDtos.CancelRequest req) {
-        return ApiResponse.ok(orderService.cancel(user, id, req.reason()), "撤销申请已提交或审批通过");
+        return ApiResponse.ok(orderService.cancel(user, id, req.reason()), "撤销申请已提交，等待对方同意");
     }
 
-    @Operation(summary = "免责判定（对方判定：已免责 / 计违约）")
-    @PostMapping("/orders/{id}/cancel-judgement")
-    public ApiResponse<Object> judge(@CurrentUser AuthUser user, @PathVariable Long id,
-                                     @Valid @RequestBody TradeDtos.JudgeRequest req) {
-        return ApiResponse.ok(orderService.judge(user, id, req.judgement()), "判定已提交");
+    @Operation(summary = "同意撤销（对方调用）")
+    @PostMapping("/orders/{id}/cancel/approve")
+    public ApiResponse<Object> approveCancel(@CurrentUser AuthUser user, @PathVariable Long id,
+                                             @Valid @RequestBody TradeDtos.CancelRequest req) {
+        return ApiResponse.ok(orderService.approveCancel(user, id, req.reason()), "已同意撤销，成交已撤销");
+    }
+
+    @Operation(summary = "拒绝撤销（对方调用）")
+    @PostMapping("/orders/{id}/cancel/reject")
+    public ApiResponse<Object> rejectCancel(@CurrentUser AuthUser user, @PathVariable Long id,
+                                            @Valid @RequestBody TradeDtos.CancelRequest req) {
+        return ApiResponse.ok(orderService.rejectCancel(user, id, req.reason()), "已拒绝撤销，成交保持有效");
     }
 
     @Operation(summary = "提交评价（仅文字，成交后 7 天内）")

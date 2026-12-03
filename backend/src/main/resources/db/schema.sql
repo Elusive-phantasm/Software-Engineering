@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 校园二手交易平台 · 数据库结构（MySQL 8.0）
--- 依据《需求规格说明书 V2.1》§6 数据需求（13 个实体）与 §6.4.1 一致性约束
+-- 依据《需求规格说明书 V2.2》§6 数据需求（13 个实体）与 §6.4.1 一致性约束
 -- 约定：
 --   1) 金额一律以「分」存整数，避免浮点误差（BR-05）；
 --   2) 时间使用 DATETIME（服务器时区 Asia/Shanghai），业务期限由服务端时间统一计算；
@@ -158,15 +158,25 @@ CREATE TABLE IF NOT EXISTS orders (
   CONSTRAINT ck_order_amount CHECK (amount_cents > 0),
   CONSTRAINT ck_order_self CHECK (buyer_id <> seller_id),
   CONSTRAINT ck_order_status CHECK (status IN ('有效','已撤销')),
-  CONSTRAINT ck_order_judge CHECK (cancel_judgement IS NULL OR cancel_judgement IN ('待判定','已免责','计违约')),
+  CONSTRAINT ck_order_judge CHECK (cancel_judgement IS NULL OR cancel_judgement IN ('待对方同意','已同意')),
   CONSTRAINT ck_order_cancel CHECK (
-    (status = '有效' AND cancel_initiator_id IS NULL AND cancel_reason IS NULL AND cancelled_at IS NULL
-      AND cancel_judgement IS NULL AND judgement_at IS NULL)
+    /* ① 无申请：成交有效、撤销申请字段全空 */
+    (status = '有效' AND cancel_requester_id IS NULL AND cancel_request_reason IS NULL
+      AND cancel_requested_at IS NULL AND cancel_judgement IS NULL
+      AND cancel_initiator_id IS NULL AND cancel_reason IS NULL
+      AND cancelled_at IS NULL AND cancel_approver_id IS NULL AND cancel_approved_at IS NULL)
     OR
-    (status = '已撤销' AND cancel_initiator_id IS NOT NULL AND cancel_reason IS NOT NULL AND cancelled_at IS NOT NULL
-      AND cancel_judgement IS NOT NULL
-      AND ((cancel_judgement = '待判定' AND judgement_at IS NULL)
-        OR (cancel_judgement IN ('已免责','计违约') AND judgement_at IS NOT NULL)))
+    /* ② 有在途申请：成交仍有效，申请字段齐全，审批=待对方同意，尚无撤销结果 */
+    (status = '有效' AND cancel_requester_id IS NOT NULL AND cancel_request_reason IS NOT NULL
+      AND cancel_requested_at IS NOT NULL AND cancel_judgement = '待对方同意'
+      AND cancel_initiator_id IS NULL AND cancel_reason IS NULL
+      AND cancelled_at IS NULL AND cancel_approver_id IS NULL AND cancel_approved_at IS NULL)
+    OR
+    /* ③ 已撤销：成交已撤销、审批=已同意、撤销信息齐全，申请字段已结转清空 */
+    (status = '已撤销' AND cancel_judgement = '已同意'
+      AND cancel_initiator_id IS NOT NULL AND cancel_reason IS NOT NULL AND cancelled_at IS NOT NULL
+      AND cancel_approver_id IS NOT NULL AND cancel_approved_at IS NOT NULL
+      AND cancel_requester_id IS NULL AND cancel_request_reason IS NULL AND cancel_requested_at IS NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单（成交记录）';
 
@@ -232,7 +242,7 @@ CREATE TABLE IF NOT EXISTS credit_records (
   UNIQUE KEY uk_credit_source (source_key),
   KEY ix_credit_student (student_id, created_at),
   CONSTRAINT ck_credit_delta CHECK (delta <> 0),
-  CONSTRAINT ck_credit_event CHECK (event_type IN ('评价加分','违规处置','未评价扣分','撤销违约')),
+  CONSTRAINT ck_credit_event CHECK (event_type IN ('评价加分','违规处置','未评价扣分')),
   CONSTRAINT ck_credit_sign CHECK ((event_type = '评价加分' AND delta > 0) OR (event_type <> '评价加分' AND delta < 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='信用记录';
 
