@@ -73,7 +73,8 @@ ORDER = {
     ],
     "订单与评价": [
         ("POST", "/api/orders"), ("GET", "/api/me/orders"), ("GET", "/api/orders/{id}"),
-        ("POST", "/api/orders/{id}/cancel"), ("POST", "/api/orders/{id}/cancel-judgement"),
+        ("POST", "/api/orders/{id}/cancel"),
+        ("POST", "/api/orders/{id}/cancel/approve"), ("POST", "/api/orders/{id}/cancel/reject"),
         ("POST", "/api/orders/{id}/reviews"), ("GET", "/api/me/reviews/written"),
         ("GET", "/api/me/reviews/received"),
     ],
