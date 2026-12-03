@@ -1,7 +1,7 @@
 # 拾光二手 · 校园二手交易平台（Spring Boot + Vue）
 
 > 《软件工程》课程项目 · 第 3 组 · 林初仁（组长）、赵俊豪、吕锦浩、马歆远、过振宇
-> 依据《软件需求规格说明书 V2.1》实现的前后端分离系统。
+> 依据《软件需求规格说明书 V2.2》实现的前后端分离系统。
 > 后端 Spring Boot 3.5 + MyBatis-Plus + MySQL 8；前端 Vue 3 + Vite + Element Plus。
 
 仓库以本实现为主线：`backend/`、`frontend/`、`tools/`、`evidence/` 都在根目录；
@@ -10,7 +10,7 @@
 
 | 项 | 当前状态 |
 |---|---|
-| 需求 | 《软件需求规格说明书 V2.1》（2026-11-05）已定稿：24 个用例、22 条业务规则 |
+| 需求 | 《软件需求规格说明书 V2.2》（2026-12-01）已定稿：24 个用例、22 条业务规则；撤销改为双方同意 |
 | 架构 | 《软件架构设计说明书》v1.0 基线草案；ADR-001～006 已接受待补签，Q-01～Q-06 待业务确认 |
 | 实现 | S1～S3 主链已可运行（发布 → 审核 → 在售 → 下单 → 评价 → 举报处置 → 私信） |
 | 测试 | 后端冒烟 72 项、浏览器 e2e 20 项通过；NFR 与人工项按 `docs/test/` 的记录继续 |
@@ -204,7 +204,7 @@ Software-Engineering/
 
 ---
 
-## 五、功能范围（对齐 SRS V2.1）
+## 五、功能范围（对齐 SRS V2.2）
 
 | 用例 | 实现位置 |
 |---|---|
@@ -213,7 +213,7 @@ Software-Engineering/
 | UC-05 发布 / UC-07 搜索 / UC-08 分类 / UC-11 下架删除 / UC-17 我的商品 / UC-32 编辑 | `ProductService`、`ProductController` |
 | UC-06 审核商品 | `ProductService.approve/reject`、`AdminProductController` |
 | UC-09 收藏 | `FavoriteService` |
-| UC-10 下单成交 / UC-16 我的订单 / UC-31 撤销与免责判定 | `OrderService`、`OrderController` |
+| UC-10 下单成交 / UC-16 我的订单 / UC-31 撤销成交（双方同意） | `OrderService`、`OrderController` |
 | UC-14 评价 | `ReviewService` |
 | UC-12 举报 / UC-13 处置 | `ReportService`、`AdminController` |
 | UC-15 信用分 | `CreditService`、`CreditController` |
@@ -245,7 +245,7 @@ Software-Engineering/
 
 ## 七、已知取舍
 
-1. **订单没有状态机**：平台不涉及资金与交付，只保留「成交状态」与「撤销免责判定」两个标记（SRS §7.1）。
+1. **订单没有状态机**：平台不涉及资金与交付，只保留「成交状态」（有效／已撤销）与「撤销审批」（待对方同意／已同意）两个标记（SRS §7.1、BR-21）。**撤销须双方同意，没有免责判定、不设超时自动生效**。
 2. **「卖家主动下架」不可直接重新上架**：按 ST-08 的封闭集实现（仅 `审核不通过` / `卖家撤回` 可重提），
    与 UC-17 的笼统表述存在需求内部矛盾，已在 [docs/requirements/需求覆盖矩阵.md](docs/requirements/需求覆盖矩阵.md) 记录。
 3. **举报成立即扣 −10**：按 BR-14 ② 的字面口径实现（不依赖管理员是否勾选「扣信用分」）。

@@ -5,7 +5,7 @@
 
 | 目录 | 收什么 | 当前有效文件 |
 |---|---|---|
-| [`requirements/`](requirements) | 需求类 | `SRS.md`（V2.1）、`需求覆盖矩阵.md` |
+| [`requirements/`](requirements) | 需求类 | `SRS.md`（V2.2）、`需求覆盖矩阵.md` |
 | [`architecture/`](architecture) | 架构文档组 | `软件架构设计说明书.md`（ADD 主文档）、`架构确认与决策记录.md`（Q + ADR）、`架构分工与接口所有权表.md` |
 | [`design/`](design) | 设计类 | `接口与关键设计说明书.md`（接口契约全集）、`数据库设计.md`（表结构、索引、约束） |
 | [`test/`](test) | 测试与验收 | `验收与测试记录.md`、`压测结果.json`、`screenshots/`、`走查记录/`（场景与原型走查记录及截图证据） |
