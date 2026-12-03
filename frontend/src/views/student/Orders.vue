@@ -30,7 +30,10 @@
         </div>
         <div v-if="o.status === '已撤销'" class="cancel-info">
           由{{ o.cancelInitiatorId === auth.me?.id ? '我' : '对方' }}撤销 · 原因：{{ o.cancelReason }}
-          <span v-if="o.cancelJudgement === '待判定' && o.judgeRemaining"> · 剩余 {{ o.judgeRemaining }}</span>
+        </div>
+        <div v-else-if="o.cancelJudgement === '待对方同意'" class="cancel-info">
+          <span v-if="o.cancelRequesterId === auth.me?.id">你已申请撤销，等待对方同意</span>
+          <span v-else>对方申请撤销，请选择同意或拒绝</span>
         </div>
         <div class="ops">
           <el-button v-if="o.canReview" size="small" type="primary" @click="openReview(o)">评价</el-button>
@@ -54,27 +57,28 @@
       </template>
     </el-dialog>
 
-    <!-- 撤销 -->
-    <el-dialog v-model="cancelDialog" title="撤销成交" width="460px">
+    <!-- 撤销申请 -->
+    <el-dialog v-model="cancelDialog" title="申请撤销成交" width="460px">
       <el-alert type="warning" :closable="false" class="mb"
-                title="撤销单方即时生效，不需要对方同意；对方有 7 天时间判定「已免责」或「计违约」，超时默认计违约（−2）。" />
+                title="撤销须对方同意后生效。提交后成交仍有效、商品仍在售出；对方同意则成交撤销、商品回到在售。" />
       <el-radio-group v-model="cancelReason" class="reasons">
         <el-radio v-for="r in reasons" :key="r" :value="r">{{ r }}</el-radio>
       </el-radio-group>
       <template #footer>
         <el-button @click="cancelDialog = false">取消</el-button>
-        <el-button type="danger" @click="submitCancel">确认撤销</el-button>
+        <el-button type="danger" @click="submitCancel">提交撤销申请</el-button>
       </template>
     </el-dialog>
 
-    <!-- 判定 -->
-    <el-dialog v-model="judgeDialog" title="撤销免责判定" width="460px">
-      <p>对方撤销了这笔成交。你可以选择同意免责，或判定其违约。</p>
-        <el-alert type="warning" :closable="false" class="mb" title="撤销必须由双方同意，审批通过后才生效。" />
+    <!-- 处理撤销申请 -->
+    <el-dialog v-model="judgeDialog" title="处理撤销申请" width="460px">
+      <p>对方申请撤销这笔成交。同意后成交即撤销、商品回到在售；拒绝则成交保持有效。</p>
+      <el-alert type="info" :closable="false" class="mb"
+                title="撤销须对方同意才生效，没有超时自动处理，也不做免责或违约判定。" />
       <template #footer>
         <el-button @click="judgeDialog = false">取消</el-button>
-        <el-button @click="submitJudge('已免责')">同意免责</el-button>
-        <el-button type="danger" @click="submitJudge('计违约')">判定违约</el-button>
+        <el-button type="danger" @click="submitJudge('reject')">拒绝</el-button>
+        <el-button type="primary" @click="submitJudge('approve')">同意</el-button>
       </template>
     </el-dialog>
 
@@ -163,7 +167,7 @@ function openCancel(o) {
 
 async function submitCancel() {
   await orderApi.cancel(current.value.id, cancelReason.value);
-  ElMessage.success('撤销已生效');
+  ElMessage.success('撤销申请已提交，等待对方同意');
   cancelDialog.value = false;
   load();
 }
@@ -173,9 +177,15 @@ function openJudge(o) {
   judgeDialog.value = true;
 }
 
-async function submitJudge(judgement) {
-  await orderApi.judge(current.value.id, judgement);
-  ElMessage.success('判定已提交');
+async function submitJudge(action) {
+  const id = current.value.id;
+  if (action === 'approve') {
+    await orderApi.approveCancel(id, '同意撤销');
+    ElMessage.success('已同意撤销，成交已撤销');
+  } else {
+    await orderApi.rejectCancel(id, '拒绝撤销');
+    ElMessage.success('已拒绝撤销，成交保持有效');
+  }
   judgeDialog.value = false;
   load();
 }

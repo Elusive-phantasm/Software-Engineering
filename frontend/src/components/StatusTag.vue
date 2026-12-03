@@ -13,9 +13,8 @@ const map = {
   已下架: 'info',
   有效: 'success',
   已撤销: 'info',
-  待判定: 'warning',
-  已免责: 'success',
-  计违约: 'danger',
+  待对方同意: 'warning',
+  已同意: 'success',
   待处理: 'warning',
   已处理: 'success',
   已驳回: 'info'
